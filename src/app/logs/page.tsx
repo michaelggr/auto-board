@@ -46,11 +46,10 @@ export default function LogsPage() {
   const [q, setQ] = useState('');                 // 本地关键字过滤（前端过滤，无服务端搜索）
   const LIMIT = 200;
 
-  const load = useCallback(async (append: boolean) => {
-    const oldest = append
-      ? Math.min(...[...(lane === 'merged' ? merged : [...left, ...right])].map((e) => e.ts))
-      : Date.now();
-    const p = new URLSearchParams({ limit: String(LIMIT), since: String(oldest) });
+  // 注意：load 不能依赖 merged/left/right，否则 setState → load 变化 → effect 重跑，
+  // 会形成无限请求循环（曾把服务端 CPU 打满）。翻页起点由点击时传入。
+  const load = useCallback(async (since: number, append: boolean) => {
+    const p = new URLSearchParams({ limit: String(LIMIT), since: String(since) });
     if (lane === 'sideBySide') p.set('lane', 'sideBySide');
     const r = await api(`/api/events?${p}`);
     if (!r.ok) return;
@@ -67,13 +66,20 @@ export default function LogsPage() {
     } else {
       setMerged(body.rows ?? []);
     }
-  }, [api, lane, merged, left, right]);
+  }, [api, lane]);
 
   useEffect(() => {
-    load(false);
-    const t = setInterval(() => load(false), 10_000);       // 10s 拉新事件
+    load(Date.now(), false);
+    const t = setInterval(() => load(Date.now(), false), 10_000);   // 10s 拉新事件
     return () => clearInterval(t);
   }, [load]);
+
+  /** 加载更早：以当前列表最旧时间戳为 since，避免 load 依赖列表状态 */
+  const loadEarlier = () => {
+    const all = lane === 'merged' ? merged : [...left, ...right];
+    const oldest = all.length ? Math.min(...all.map((e) => e.ts)) : Date.now();
+    load(oldest, true);
+  };
 
   const filter = (rows: EventRow[]) => rows.filter((e) =>
     !q || (e.name ?? '').includes(q) || (e.raw ?? '').includes(q) || e.key.includes(q));
@@ -109,7 +115,7 @@ export default function LogsPage() {
             {filter(merged).length === 0 && <EmptyHint filtered={!!q} />}
             {filter(merged).map((e) => <EventItem key={e.id} e={e} />)}
           </div>
-          <button className="btn" onClick={() => load(true)} style={{ marginTop: 12 }}>加载更早</button>
+          <button className="btn" onClick={loadEarlier} style={{ marginTop: 12 }}>加载更早</button>
         </section>
       ) : (
         <div className="grid-2">
@@ -123,7 +129,7 @@ export default function LogsPage() {
               {filter(left).length === 0 && <EmptyHint filtered={!!q} />}
               {filter(left).map((e) => <EventItem key={e.id} e={e} />)}
             </div>
-            <button className="btn" onClick={() => load(true)} style={{ marginTop: 12 }}>加载更早</button>
+            <button className="btn" onClick={loadEarlier} style={{ marginTop: 12 }}>加载更早</button>
           </section>
           <section className="card">
             <div className="card-head">
@@ -134,7 +140,7 @@ export default function LogsPage() {
               {filter(right).length === 0 && <EmptyHint filtered={!!q} />}
               {filter(right).map((e) => <EventItem key={e.id} e={e} />)}
             </div>
-            <button className="btn" onClick={() => load(true)} style={{ marginTop: 12 }}>加载更早</button>
+            <button className="btn" onClick={loadEarlier} style={{ marginTop: 12 }}>加载更早</button>
           </section>
         </div>
       )}
