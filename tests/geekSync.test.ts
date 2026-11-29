@@ -94,4 +94,26 @@ describe('极客版日志采集', () => {
 
     expect(db.prepare("SELECT v FROM kv WHERE k='geek_watermark'").get()).toEqual({ v: '1795000000004' });
   });
+
+  it('网关对每个 num 都重复返回同一页时，只解析一次并正常结束', async () => {
+    const page = [
+      '3|1795000000000|r|1001|{"enable":true}',
+      '3|1795000000001|i|1001|node-1|success',
+    ].join('\n');
+
+    let calls = 0;
+    const session = await connectedSession({
+      getGraphList: [],
+      getDevList: { devList: {} },
+      // 模拟网关忽略 num、永远返回同一页（曾经的死循环根因）
+      getLog: () => { calls += 1; return page; },
+    });
+
+    await collectGeekLog(db, session);
+
+    // 第 0 页写入后水位已推进，第 1 页没有任何更新行 → 立即停止，不会翻满 200 页
+    expect(calls).toBeLessThanOrEqual(2);
+    const c = db.prepare("SELECT COUNT(*) AS c FROM events_raw WHERE source='geek'").get() as any;
+    expect(c.c).toBe(2);
+  });
 });

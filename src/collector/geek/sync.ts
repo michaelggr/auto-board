@@ -106,12 +106,16 @@ export async function collectGeekLog(db: DB, s: GeekSession): Promise<void> {
   let groupLineNo = 0;
   let oldestNew = Infinity;
   let newest = watermark;
+  let parsedLines = 0;
+  const MAX_LINES_PER_RUN = 5000;   // 单轮解析上限：异常时兜底，避免单轮吃掉整个事件循环
 
   for (let num = 0; num < 200; num++) {
     const text = await s.call<string>('getLog', { num });
     if (!text) break;
     const lines = parseGeekLogPage(text, num, watermark || undefined);
     const fresh = lines.filter((l): l is ParsedLine & { ts: number } => l.ts !== null && l.ts > watermark);
+    if (fresh.length === 0) break;
+    const beforePage = newest;      // 记录翻页前水位，用于判断本页是否真的带来推进
     for (const l of fresh) {
       const key = keyOf(l);
       if (l.isGroupStart) {
@@ -130,7 +134,11 @@ export async function collectGeekLog(db: DB, s: GeekSession): Promise<void> {
       oldestNew = Math.min(oldestNew, l.ts);
       newest = Math.max(newest, l.ts);
     }
-    if (fresh.length === 0) break;
+    parsedLines += fresh.length;
+    // 防呆：网关对越界 num 常重复返回同一页（整页行都 > 水位），
+    // 若本页没让水位前进就必须停，否则 200 页空转会占满事件循环并撑爆 WAL。
+    if (newest <= beforePage) break;
+    if (parsedLines >= MAX_LINES_PER_RUN) break;
   }
 
   const { events: safe } = applyThrottle(events);

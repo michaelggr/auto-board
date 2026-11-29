@@ -34,6 +34,8 @@ export function getDb(): DB {
     const db = new Database(dbPath);
     db.pragma('journal_mode = WAL');     // 读写并发
     db.pragma('busy_timeout = 5000');    // 写锁等待上限 5s
+    // checkpoint 后把 WAL 文件裁到 32MB 以内：防止突发写入把 WAL 文件永久撑大（曾涨到 25GB）
+    db.pragma('journal_size_limit = 33554432');
     applyMigrations(db, path.join(process.cwd(), 'migrations'));
     g.__autoBoardDb = db;
   }
