@@ -13,24 +13,28 @@ const KIND_LABEL: Record<string, string> = {
 function EventItem({ e }: { e: EventRow }) {
   const [open, setOpen] = useState(false);
   const indent = e.source === 'geek' && e.line_no !== null && e.line_no > 0;
+  const isError = e.kind === 'parse_error';
+  const isDim = e.kind === 'throttled';
   return (
-    <div style={{
-      paddingLeft: indent ? 24 : 0,
-      color: e.kind === 'parse_error' ? 'crimson' : e.kind === 'throttled' ? 'gray' : undefined,
-      borderBottom: '1px solid #f0f0f0', padding: '4px 0',
-    }}>
-      <span style={{ color: '#888', fontSize: 12 }}>{fmt(e.ts)}</span>{' '}
-      <span style={{ fontSize: 12 }}>[{e.source === 'ha' ? 'HA' : '极客'}]</span>{' '}
-      <span style={{ fontSize: 12 }}>[{KIND_LABEL[e.kind] ?? e.kind}]</span>{' '}
-      <b>{e.name ?? e.key}</b>{e.raw && <span> {e.raw.split('\n')[0]}</span>}
+    <div className={`ev${indent ? ' indent' : ''}${isError ? ' error' : ''}${isDim ? ' dim' : ''}`}>
+      <span className="ev-time">{fmt(e.ts)}</span>
+      <span className="ev-source">[{e.source === 'ha' ? 'HA' : '极客'}]</span>
+      <span className="badge badge-muted">{KIND_LABEL[e.kind] ?? e.kind}</span>
+      <span className="ev-name">{e.name ?? e.key}</span>
+      {e.raw && <span className="ev-raw">{e.raw.split('\n')[0]}</span>}
       {e.raw && e.raw.includes('\n') && (
-        <button onClick={() => setOpen(!open)} style={{ marginLeft: 8, fontSize: 12 }}>
+        <button className="btn btn-sm" onClick={() => setOpen(!open)} style={{ marginLeft: 'auto' }}>
           {open ? '收起' : '展开'}
         </button>
       )}
-      {open && <pre style={{ background: '#fafafa', padding: 8, whiteSpace: 'pre-wrap' }}>{e.raw}</pre>}
+      {open && <pre className="ev-pre">{e.raw}</pre>}
     </div>
   );
+}
+
+/** 空白态：区分"暂无事件"与"本地过滤为空" */
+function EmptyHint({ filtered }: { filtered: boolean }) {
+  return <div className="empty">{filtered ? '没有匹配关键字的事件' : '暂无事件，等待采集器写入'}</div>;
 }
 
 export default function LogsPage() {
@@ -75,32 +79,63 @@ export default function LogsPage() {
     !q || (e.name ?? '').includes(q) || (e.raw ?? '').includes(q) || e.key.includes(q));
 
   return (
-    <div style={{ fontFamily: 'sans-serif' }}>
-      <h1>日志流水</h1>
-      <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-        <button onClick={() => setLane('merged')} style={{ fontWeight: lane === 'merged' ? 'bold' : 'normal' }}>单列合并</button>
-        <button onClick={() => setLane('sideBySide')} style={{ fontWeight: lane === 'sideBySide' ? 'bold' : 'normal' }}>双泳道对照</button>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="本地过滤（名称/内容）" style={{ padding: 6, width: 220 }} />
+    <div className="page">
+      <header className="page-head">
+        <h1 className="page-title">日志流水</h1>
+        <span className="page-sub">每 10 秒拉取新事件 · 单次最多 {LIMIT} 条</span>
+      </header>
+
+      <div className="toolbar">
+        <div className="seg">
+          <button className={lane === 'sideBySide' ? 'on' : ''} onClick={() => setLane('sideBySide')}>双泳道对照</button>
+          <button className={lane === 'merged' ? 'on' : ''} onClick={() => setLane('merged')}>单列合并</button>
+        </div>
+        <input
+          className="input"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="本地过滤（名称 / 内容）"
+          style={{ width: 240 }}
+        />
       </div>
 
       {lane === 'merged' ? (
-        <>
-          {filter(merged).map((e) => <EventItem key={e.id} e={e} />)}
-          <button onClick={() => load(true)} style={{ margin: '12px 0' }}>加载更早</button>
-        </>
+        <section className="card">
+          <div className="card-head">
+            <h2 className="card-title">全部事件</h2>
+            <span className="card-hint">{filter(merged).length} 条</span>
+          </div>
+          <div className="ev-list">
+            {filter(merged).length === 0 && <EmptyHint filtered={!!q} />}
+            {filter(merged).map((e) => <EventItem key={e.id} e={e} />)}
+          </div>
+          <button className="btn" onClick={() => load(true)} style={{ marginTop: 12 }}>加载更早</button>
+        </section>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+        <div className="grid-2">
           {/* 左 = 极客版，右 = HA（设计 §6.3：同一时间窗对齐、互相印证） */}
-          <div>
-            <h3>米家极客版</h3>
-            {filter(left).map((e) => <EventItem key={e.id} e={e} />)}
-            <button onClick={() => load(true)}>加载更早</button>
-          </div>
-          <div>
-            <h3>Home Assistant</h3>
-            {filter(right).map((e) => <EventItem key={e.id} e={e} />)}
-            <button onClick={() => load(true)}>加载更早</button>
-          </div>
+          <section className="card">
+            <div className="card-head">
+              <h2 className="card-title">米家极客版</h2>
+              <span className="card-hint">{filter(left).length} 条</span>
+            </div>
+            <div className="ev-list">
+              {filter(left).length === 0 && <EmptyHint filtered={!!q} />}
+              {filter(left).map((e) => <EventItem key={e.id} e={e} />)}
+            </div>
+            <button className="btn" onClick={() => load(true)} style={{ marginTop: 12 }}>加载更早</button>
+          </section>
+          <section className="card">
+            <div className="card-head">
+              <h2 className="card-title">Home Assistant</h2>
+              <span className="card-hint">{filter(right).length} 条</span>
+            </div>
+            <div className="ev-list">
+              {filter(right).length === 0 && <EmptyHint filtered={!!q} />}
+              {filter(right).map((e) => <EventItem key={e.id} e={e} />)}
+            </div>
+            <button className="btn" onClick={() => load(true)} style={{ marginTop: 12 }}>加载更早</button>
+          </section>
         </div>
       )}
     </div>

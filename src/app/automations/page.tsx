@@ -71,66 +71,97 @@ export default function AutomationsPage() {
   };
 
   return (
-    <div style={{ fontFamily: 'sans-serif' }}>
-      <h1>自动化</h1>
+    <div className="page">
+      <header className="page-head">
+        <h1 className="page-title">自动化</h1>
+        <span className="page-sub">共 {rows.length} 条 · 每 30 秒自动刷新</span>
+      </header>
 
-      {/* 筛选区（设计 §6.2：来源/房间/状态筛选；僵尸单独筛出） */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-        <select value={source} onChange={(e) => setSource(e.target.value)}>
-          <option value="">全部来源</option><option value="ha">Home Assistant</option><option value="geek">极客版</option>
-        </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">全部状态</option>
-          <option value="enabled">启用</option>
-          <option value="disabled">已停用</option>
-          <option value="zombie">僵尸</option>
-        </select>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索规则名" style={{ padding: 6, width: 200 }} />
-      </div>
+      <section className="card">
+        {/* 筛选区（设计 §6.2：来源/房间/状态筛选；僵尸单独筛出） */}
+        <div className="toolbar" style={{ marginBottom: msg ? 12 : 0 }}>
+          <select className="select" value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">全部来源</option>
+            <option value="ha">Home Assistant</option>
+            <option value="geek">米家极客版</option>
+          </select>
+          <select className="select" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">全部状态</option>
+            <option value="enabled">启用</option>
+            <option value="disabled">已停用</option>
+            <option value="zombie">僵尸</option>
+          </select>
+          <input
+            className="input"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="搜索规则名"
+            style={{ width: 220 }}
+          />
+        </div>
 
-      {msg && <p style={{ background: '#f0f0f0', padding: 8 }}>{msg}</p>}
+        {msg && <p className="badge badge-warn" style={{ padding: '8px 12px' }}>{msg}</p>}
 
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead>
-          <tr>
-            {['规则', '源', '房间', '最近触发', '最近操作', '状态 / 启停'].map((h) => (
-              <th key={h} style={{ border: '1px solid #ddd', padding: 6, textAlign: 'left' }}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={`${r.source}|${r.key}`}>
-              <td style={{ border: '1px solid #ddd', padding: 6 }}>
-                {r.name}
-                {r.paired === 1 && <span title="存在配对规则（rule_pairs）" style={{ marginLeft: 6, color: 'darkorange' }}>⧉</span>}
-              </td>
-              <td style={{ border: '1px solid #ddd', padding: 6 }}>{r.source}</td>
-              <td style={{ border: '1px solid #ddd', padding: 6 }}>{r.room ?? '—'}</td>
-              <td style={{ border: '1px solid #ddd', padding: 6 }}>{fmt(r.lastTriggered)}</td>
-              <td style={{ border: '1px solid #ddd', padding: 6 }}>
-                {r.lastActionId !== null && (
-                  <span>
-                    {r.lastAction === 'enable' ? '启用' : '停用'} @ {fmt(r.lastActionAt)}
-                    {r.lastActionUndone === 0 && r.lastActionResult === 'success' && (
-                      <button onClick={() => undo(r.lastActionId!)} style={{ marginLeft: 8 }}>撤回</button>
-                    )}
-                  </span>
-                )}
-              </td>
-              <td style={{ border: '1px solid #ddd', padding: 6 }}>
-                {r.enabled === 1
-                  ? <><span style={{ color: 'green' }}>启用</span>
-                      <button onClick={() => toggle(r, false)} style={{ marginLeft: 8 }}>停用</button></>
-                  : r.enabled === 0
-                    ? <><span style={{ color: 'gray' }}>停用</span>
-                        <button onClick={() => toggle(r, true)} style={{ marginLeft: 8 }}>启用</button></>
-                    : <span style={{ color: 'gray' }}>未知（等清单同步）</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        {rows.length === 0 ? (
+          <div className="empty">没有符合条件的规则</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  {['规则', '源', '房间', '最近触发', '最近操作', '状态 / 启停'].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={`${r.source}|${r.key}`}>
+                    <td>
+                      <span className="ev-name">{r.name}</span>
+                      {r.paired === 1 && (
+                        <span className="badge badge-warn" style={{ marginLeft: 8 }} title="存在配对规则（rule_pairs）">
+                          配对
+                        </span>
+                      )}
+                    </td>
+                    <td><span className="badge badge-muted">{r.source === 'ha' ? 'HA' : '极客版'}</span></td>
+                    <td className="muted">{r.room ?? '—'}</td>
+                    <td className="num muted">{fmt(r.lastTriggered)}</td>
+                    <td>
+                      {r.lastActionId !== null ? (
+                        <span className="row" style={{ gap: 8 }}>
+                          <span className="muted">
+                            {r.lastAction === 'enable' ? '启用' : '停用'} @ {fmt(r.lastActionAt)}
+                          </span>
+                          {r.lastActionUndone === 0 && r.lastActionResult === 'success' && (
+                            <button className="btn btn-sm" onClick={() => undo(r.lastActionId!)}>撤回</button>
+                          )}
+                        </span>
+                      ) : <span className="muted">—</span>}
+                    </td>
+                    <td>
+                      {r.enabled === 1 ? (
+                        <span className="row" style={{ gap: 8 }}>
+                          <span className="badge badge-ok">启用</span>
+                          <button className="btn btn-sm" onClick={() => toggle(r, false)}>停用</button>
+                        </span>
+                      ) : r.enabled === 0 ? (
+                        <span className="row" style={{ gap: 8 }}>
+                          <span className="badge badge-muted">停用</span>
+                          <button className="btn btn-sm" onClick={() => toggle(r, true)}>启用</button>
+                        </span>
+                      ) : (
+                        <span className="badge badge-muted">未知（等清单同步）</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

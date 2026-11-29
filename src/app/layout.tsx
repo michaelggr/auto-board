@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { StatusProvider, TokenGate, Nav, StatusBanner } from '@/components/Status';
 
-export const metadata: Metadata = { title: 'auto-board 自动化看板' };
+export const metadata: Metadata = {
+  title: 'auto-board 自动化看板',
+  description: 'HA / 米家极客版自动化运行数据看板',
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -12,7 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <TokenGate>
             <Nav />
             <StatusBanner />
-            <main style={{ padding: '16px 24px' }}>{children}</main>
+            <div className="shell">{children}</div>
           </TokenGate>
         </StatusProvider>
       </body>

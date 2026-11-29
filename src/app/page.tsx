@@ -7,19 +7,22 @@ import type { RankRow, SourceSummary, HeatCell } from '@/lib/queries';
 type Window = 'day' | 'week' | 'month';
 const fmt = (ms: number | null | undefined) =>
   ms ? new Date(ms).toLocaleString('zh-CN', { hour12: false }) : '—';
+const SOURCE_NAME: Record<string, string> = { ha: 'Home Assistant', geek: '米家极客版' };
 
 export default function OverviewPage() {
-  const { api } = useStatus();
+  const { api, health } = useStatus();
   const [win, setWin] = useState<Window>('month');
   const [completeOnly, setCompleteOnly] = useState(false);
   const [ov, setOv] = useState<{ summaries: SourceSummary[]; rank: RankRow[] } | null>(null);
   const [heat, setHeat] = useState<HeatCell[]>([]);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const r = await api(`/api/overview?window=${win}&complete_only=${completeOnly ? 1 : 0}`);
     if (r.ok) setOv(await r.json());
     const h = await api(`/api/heatmap?window=quarter`);
-    if (h.ok) setHeat((await h.json()));
+    if (h.ok) setHeat(await h.json());
+    setUpdatedAt(Date.now());
   }, [api, win, completeOnly]);
 
   useEffect(() => {
@@ -29,83 +32,144 @@ export default function OverviewPage() {
   }, [load]);
 
   return (
-    <div style={{ fontFamily: 'sans-serif' }}>
-      <h1>总览</h1>
+    <div className="page">
+      <header className="page-head">
+        <h1 className="page-title">总览</h1>
+        <span className="page-sub">
+          每 30 秒自动刷新{updatedAt ? ` · 更新于 ${fmt(updatedAt)}` : ''}
+        </span>
+      </header>
 
       {/* 统计卡片：今日触发、窗口计数、同环比、活跃规则、断档 */}
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+      <section className="kpi-grid">
         {(ov?.summaries ?? []).map((s) => {
           const delta = s.prevWindowCount > 0
             ? Math.round(((s.windowCount - s.prevWindowCount) / s.prevWindowCount) * 100)
             : null;
+          const activePct = s.totalRules ? Math.round((s.activeRules / s.totalRules) * 100) : 0;
+          // 连接状态优先于数据完整度：断线时数据是陈旧的，不能标"完整"
+          const connected = s.source === 'ha'
+            ? health?.ha.connected !== false
+            : health?.geek.status === 'connected';
           return (
-            <div key={s.source} style={{ border: '1px solid #ddd', borderRadius: 8, padding: 16, minWidth: 220 }}>
-              <h3>{s.source === 'ha' ? 'Home Assistant' : '米家极客版'}</h3>
-              <p>今日触发 <b>{s.todayCount}</b></p>
-              <p>窗口 {s.windowCount} 次
-                {delta !== null && <span style={{ color: delta >= 0 ? 'green' : 'gray' }}>（环比 {delta >= 0 ? '+' : ''}{delta}%）</span>}
-              </p>
-              <p>活跃规则 {s.activeRules} / {s.totalRules}</p>
-              {s.incompleteHours > 0 && <p style={{ color: 'darkorange' }}>断档 {s.incompleteHours} 小时</p>}
+            <div className="kpi" key={s.source}>
+              <div className="kpi-head">
+                <span className="kpi-name">{SOURCE_NAME[s.source] ?? s.source}</span>
+                {!connected
+                  ? <span className="badge badge-warn">未连接</span>
+                  : s.incompleteHours > 0
+                    ? <span className="badge badge-warn">断档 {s.incompleteHours}h</span>
+                    : <span className="badge badge-ok">数据完整</span>}
+              </div>
+              <div className="kpi-value">
+                {s.todayCount}
+                <span className="kpi-unit">今日触发</span>
+              </div>
+              <div className="kpi-meta">
+                <span>窗口 <b>{s.windowCount}</b> 次</span>
+                {delta !== null && (
+                  <span className={delta >= 0 ? 'delta-up' : 'delta-down'}>
+                    环比 {delta >= 0 ? '+' : ''}{delta}%
+                  </span>
+                )}
+                <span>活跃规则 <b>{s.activeRules}</b>/{s.totalRules}</span>
+              </div>
+              <div className="bar-row">
+                <span className="muted">活跃度</span>
+                <div className={`bar${activePct < 30 ? ' warn' : ''}`}>
+                  <i style={{ width: `${activePct}%` }} />
+                </div>
+                <span className="muted">{activePct}%</span>
+              </div>
             </div>
           );
         })}
-      </div>
+      </section>
 
       {/* 排行榜：窗口切换 + 仅完整时段开关（设计 §6.4） */}
-      <h2 style={{ marginTop: 32 }}>
-        排行榜
-        {(['day', 'week', 'month'] as Window[]).map((w) => (
-          <button key={w} onClick={() => setWin(w)}
-            style={{ marginLeft: 8, fontWeight: win === w ? 'bold' : 'normal' }}>
-            {{ day: '日', week: '周', month: '月' }[w]}
-          </button>
-        ))}
-        <label style={{ marginLeft: 16, fontSize: 14 }}>
-          <input type="checkbox" checked={completeOnly}
-            onChange={(e) => setCompleteOnly(e.target.checked)} />
-          仅统计完整时段（隐藏有断档的规则）
-        </label>
-      </h2>
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead>
-          <tr>
-            {['规则', '源', '今日', '窗口计数', '完整度', '最近触发', '状态'].map((h) => (
-              <th key={h} style={{ border: '1px solid #ddd', padding: 6, textAlign: 'left' }}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {(ov?.rank ?? []).map((r) => {
-            const completeness = Math.round(((r.windowDays - r.incompleteDays) / r.windowDays) * 100);
-            return (
-              <tr key={`${r.source}|${r.key}`}>
-                <td style={{ border: '1px solid #ddd', padding: 6 }}>{r.name}</td>
-                <td style={{ border: '1px solid #ddd', padding: 6 }}>{r.source}</td>
-                <td style={{ border: '1px solid #ddd', padding: 6 }}>{r.todayCount}</td>
-                <td style={{ border: '1px solid #ddd', padding: 6 }}><b>{r.windowCount}</b></td>
-                <td style={{ border: '1px solid #ddd', padding: 6 }}>
-                  {completeness < 100
-                    ? <span style={{ color: 'darkorange' }}>{complenessBar(completeness)}</span>
-                    : '100%'}
-                </td>
-                <td style={{ border: '1px solid #ddd', padding: 6 }}>{fmt(r.lastTriggered)}</td>
-                <td style={{ border: '1px solid #ddd', padding: 6 }}>
-                  {r.enabled === 1 ? '启用' : r.enabled === 0 ? '停用' : '未知'}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">规则排行榜</h2>
+            <span className="card-hint">按窗口触发次数排序 · 完整度低于 100% 表示存在断档</span>
+          </div>
+          <div className="toolbar">
+            <div className="seg">
+              {(['day', 'week', 'month'] as Window[]).map((w) => (
+                <button key={w} className={win === w ? 'on' : ''} onClick={() => setWin(w)}>
+                  {{ day: '近 1 天', week: '近 7 天', month: '近 30 天' }[w]}
+                </button>
+              ))}
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={completeOnly}
+                onChange={(e) => setCompleteOnly(e.target.checked)} />
+              仅完整时段
+            </label>
+          </div>
+        </div>
 
-      <h2 style={{ marginTop: 32 }}>触发热力图（近 90 天 · 周几 × 小时 · 灰点 = 断档未知）</h2>
-      <HeatmapChart cells={heat} />
+        {(!ov?.rank || ov.rank.length === 0) ? (
+          <div className="empty">暂无数据，等待采集器同步自动化清单与事件</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  {['规则', '源', '今日', '窗口计数', '完整度', '最近触发', '状态'].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ov.rank.map((r) => {
+                  const completeness = Math.round(((r.windowDays - r.incompleteDays) / r.windowDays) * 100);
+                  return (
+                    <tr key={`${r.source}|${r.key}`}>
+                      <td>
+                        <span className="ev-name">{r.name}</span>
+                        {r.room && <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>{r.room}</span>}
+                      </td>
+                      <td><span className="badge badge-muted">{r.source === 'ha' ? 'HA' : '极客版'}</span></td>
+                      <td className="num">{r.todayCount}</td>
+                      <td className="num"><b>{r.windowCount}</b></td>
+                      <td>
+                        {completeness < 100 ? (
+                          <div className="row">
+                            <div className="bar bar-inline warn"><i style={{ width: `${completeness}%` }} /></div>
+                            <span className="badge badge-warn">{completeness}%</span>
+                          </div>
+                        ) : (
+                          <span className="muted">100%</span>
+                        )}
+                      </td>
+                      <td className="num muted">{fmt(r.lastTriggered)}</td>
+                      <td>
+                        {r.enabled === 1
+                          ? <span className="badge badge-ok">启用</span>
+                          : r.enabled === 0
+                            ? <span className="badge badge-muted">停用</span>
+                            : <span className="badge badge-muted">未知</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* 热力图 */}
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">触发热力图</h2>
+            <span className="card-hint">近 90 天 · 周几 × 小时 · 灰点表示断档（数据未知，非 0 次）</span>
+          </div>
+        </div>
+        <HeatmapChart cells={heat} />
+      </section>
     </div>
   );
-}
-
-/** 完整度短条：百分比 + 迷你进度条文本 */
-function complenessBar(pct: number): string {
-  return `${pct}% ${'▮'.repeat(Math.round(pct / 10))}${'▯'.repeat(10 - Math.round(pct / 10))}`;
 }
