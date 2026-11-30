@@ -16,6 +16,21 @@
 }
 
 * { box-sizing: border-box; }
+
+/* ===== 深色细滚动条：替换浏览器默认的白底粗滚动条 ===== */
+* {
+  scrollbar-width: thin;                 /* Firefox */
+  scrollbar-color: #2c3d4f transparent;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0c1219; }
+::-webkit-scrollbar-thumb {
+  background: #2a3a4a;
+  border-radius: 999px;
+  border: 2px solid #0c1219;             /* 内缩出圆角缝隙 */
+}
+::-webkit-scrollbar-thumb:hover { background: #3d546b; }
+::-webkit-scrollbar-corner { background: #0c1219; }
 html, body { margin: 0; min-height: 100%; }
 body {
   /* 顶部径向光晕 + 深色底，避免纯黑死板 */

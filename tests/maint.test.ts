@@ -15,14 +15,20 @@ afterEach(() => {
 });
 
 describe('cleanupOldEvents', () => {
-  it('只删 30 天前的 events_raw，聚合表不动', () => {
+  it('只删 30 天前的 HA 事件，极客版日志永久保留', () => {
     db.prepare(`INSERT INTO events_raw (source, key, name, ts, kind, dedup_key, created_at)
       VALUES ('ha','a',NULL,?,?,?,?)`).run(Date.now() - 31 * 86_400_000, 'trigger', 'old', 0);
+    db.prepare(`INSERT INTO events_raw (source, key, name, ts, kind, dedup_key, created_at)
+      VALUES ('geek','g',NULL,?,?,?,?)`).run(Date.now() - 90 * 86_400_000, 'rule', 'old-geek', 0);
     db.prepare(`INSERT INTO events_raw (source, key, name, ts, kind, dedup_key, created_at)
       VALUES ('ha','a',NULL,?,?,?,?)`).run(Date.now() - 86_400_000, 'trigger', 'new', 0);
     const n = cleanupOldEvents(db, 30);
     expect(n).toBe(1);
-    expect((db.prepare('SELECT COUNT(*) c FROM events_raw').get() as any).c).toBe(1);
+    const rows = db.prepare('SELECT source, dedup_key FROM events_raw ORDER BY source, dedup_key').all();
+    expect(rows).toEqual([
+      { source: 'geek', dedup_key: 'old-geek' },       // 90 天前仍保留
+      { source: 'ha', dedup_key: 'new' },
+    ]);
   });
 });
 

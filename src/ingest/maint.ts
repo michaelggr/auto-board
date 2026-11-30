@@ -1,10 +1,13 @@
 import fs from 'fs'; import path from 'path';
 import type { DB } from '@/lib/db';
 
-/** 滚动清理：events_raw 只留 N 天（30 天外 raw 永久报废——一期分组字段已入库，故二期不缺关键数据） */
+/**
+ * 滚动清理：HA 事件保留 N 天；极客版网关自身日志留存期很短，
+ * 采集入库的原始日志必须永久保留（只删 HA，不动 geek）。
+ */
 export function cleanupOldEvents(db: DB, days = 30): number {
   const cutoff = Date.now() - days * 86_400_000;
-  return db.prepare(`DELETE FROM events_raw WHERE ts < ?`).run(cutoff).changes;
+  return db.prepare(`DELETE FROM events_raw WHERE ts < ? AND source <> 'geek'`).run(cutoff).changes;
 }
 
 /**
