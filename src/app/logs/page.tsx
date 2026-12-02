@@ -44,7 +44,7 @@ export default function LogsPage() {
   const [left, setLeft] = useState<EventRow[]>([]);
   const [right, setRight] = useState<EventRow[]>([]);
   const [q, setQ] = useState('');                 // 本地关键字过滤（前端过滤，无服务端搜索）
-  const LIMIT = 200;
+  const LIMIT = 100;                              // 面板内单列 100 条足够，减少 DOM 与请求体积
 
   // 注意：load 不能依赖 merged/left/right，否则 setState → load 变化 → effect 重跑，
   // 会形成无限请求循环（曾把服务端 CPU 打满）。翻页起点由点击时传入。

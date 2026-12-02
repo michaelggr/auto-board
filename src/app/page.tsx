@@ -13,6 +13,7 @@ export default function OverviewPage() {
   const { api, health } = useStatus();
   const [win, setWin] = useState<Window>('month');
   const [completeOnly, setCompleteOnly] = useState(false);
+  const [showAll, setShowAll] = useState(false);   // 排行榜默认只展示前 50，避免面板内滚动上万像素
   const [ov, setOv] = useState<{ summaries: SourceSummary[]; rank: RankRow[] } | null>(null);
   const [heat, setHeat] = useState<HeatCell[]>([]);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
@@ -62,24 +63,30 @@ export default function OverviewPage() {
                     : <span className="badge badge-ok">数据完整</span>}
               </div>
               <div className="kpi-value">
-                {s.todayCount}
+                {connected ? s.todayCount.toLocaleString() : '—'}
                 <span className="kpi-unit">今日触发</span>
               </div>
               <div className="kpi-meta">
-                <span>窗口 <b>{s.windowCount}</b> 次</span>
-                {delta !== null && (
-                  <span className={delta >= 0 ? 'delta-up' : 'delta-down'}>
-                    环比 {delta >= 0 ? '+' : ''}{delta}%
-                  </span>
+                {connected ? (
+                  <>
+                    <span>窗口 <b>{s.windowCount.toLocaleString()}</b> 次</span>
+                    {delta !== null && (
+                      <span className={delta >= 0 ? 'delta-up' : 'delta-down'}>
+                        环比 {delta >= 0 ? '+' : ''}{delta}%
+                      </span>
+                    )}
+                    <span>活跃规则 <b>{s.activeRules}</b>/{s.totalRules}</span>
+                  </>
+                ) : (
+                  <span>会话未连接，统计已暂停</span>
                 )}
-                <span>活跃规则 <b>{s.activeRules}</b>/{s.totalRules}</span>
               </div>
               <div className="bar-row">
                 <span className="muted">活跃度</span>
                 <div className={`bar${activePct < 30 ? ' warn' : ''}`}>
-                  <i style={{ width: `${activePct}%` }} />
+                  <i style={{ width: `${connected ? activePct : 0}%` }} />
                 </div>
-                <span className="muted">{activePct}%</span>
+                <span className="muted">{connected ? `${activePct}%` : '—'}</span>
               </div>
             </div>
           );
@@ -122,8 +129,10 @@ export default function OverviewPage() {
                 </tr>
               </thead>
               <tbody>
-                {ov.rank.map((r) => {
+                {(showAll ? ov.rank : ov.rank.slice(0, 50)).map((r) => {
                   const completeness = Math.round(((r.windowDays - r.incompleteDays) / r.windowDays) * 100);
+                  // 完整度分档着色：接近完整用绿色，轻微断档用琥珀色，明显断档才用红色
+                  const level = completeness >= 99 ? 'good' : completeness >= 90 ? 'mid' : 'bad';
                   return (
                     <tr key={`${r.source}|${r.key}`}>
                       <td>
@@ -131,16 +140,16 @@ export default function OverviewPage() {
                         {r.room && <span className="muted" style={{ marginLeft: 8, fontSize: 12 }}>{r.room}</span>}
                       </td>
                       <td><span className="badge badge-muted">{r.source === 'ha' ? 'HA' : '极客版'}</span></td>
-                      <td className="num">{r.todayCount}</td>
-                      <td className="num"><b>{r.windowCount}</b></td>
+                      <td className="num">{r.todayCount.toLocaleString()}</td>
+                      <td className="num"><b>{r.windowCount.toLocaleString()}</b></td>
                       <td>
                         {completeness < 100 ? (
                           <div className="row">
-                            <div className="bar bar-inline warn"><i style={{ width: `${completeness}%` }} /></div>
-                            <span className="badge badge-warn">{completeness}%</span>
+                            <div className={`bar bar-inline ${level}`}><i style={{ width: `${completeness}%` }} /></div>
+                            <span className={`badge ${level === 'bad' ? 'badge-danger' : 'badge-warn'}`}>{completeness}%</span>
                           </div>
                         ) : (
-                          <span className="muted">100%</span>
+                          <span className="badge badge-ok">100%</span>
                         )}
                       </td>
                       <td className="num muted">{fmt(r.lastTriggered)}</td>
@@ -156,6 +165,13 @@ export default function OverviewPage() {
                 })}
               </tbody>
             </table>
+            {ov.rank.length > 50 && (
+              <div style={{ marginTop: 12 }}>
+                <button className="btn" onClick={() => setShowAll(!showAll)}>
+                  {showAll ? '仅显示前 50 条' : `显示全部 ${ov.rank.length} 条`}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </section>

@@ -63,11 +63,11 @@ export default function StatsPage() {
                   </span>}
             </div>
             <div className="kpi-value">
-              {h.score}<span className="kpi-unit">/ 100</span>
+              {isConnected(h.source) ? h.score : '—'}<span className="kpi-unit">/ 100</span>
             </div>
             <div className="bar-row">
-              <div className={`bar${h.score < 50 ? ' warn' : ''}`}>
-                <i style={{ width: `${Math.max(0, Math.min(100, h.score))}%` }} />
+              <div className={`bar${isConnected(h.source) && h.score < 50 ? ' warn' : ''}`}>
+                <i style={{ width: `${isConnected(h.source) ? Math.max(0, Math.min(100, h.score)) : 0}%` }} />
               </div>
             </div>
           </div>
@@ -83,10 +83,12 @@ export default function StatsPage() {
                 </span>
               </div>
               <div className="kpi-value">
-                {pct}<span className="kpi-unit">% 规则有触发</span>
+                {isConnected(c.source) ? pct : '—'}<span className="kpi-unit">% 规则有触发</span>
               </div>
               <div className="bar-row">
-                <div className={`bar${pct < 50 ? ' warn' : ''}`}><i style={{ width: `${pct}%` }} /></div>
+                <div className={`bar${isConnected(c.source) && pct < 50 ? ' warn' : ''}`}>
+                  <i style={{ width: `${isConnected(c.source) ? pct : 0}%` }} />
+                </div>
               </div>
             </div>
           );

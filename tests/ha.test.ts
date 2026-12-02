@@ -28,4 +28,8 @@ describe('logbookToEvents', () => {
     expect(detectLogbookGap(watermark, oldest)).toEqual({ from: watermark, to: oldest });
     expect(detectLogbookGap(watermark, watermark + 60_000)).toBeNull();
   });
+
+  it('空 logbook 的 Infinity 不能判为断档（曾导致 markGap 死循环）', () => {
+    expect(detectLogbookGap(Date.parse('2026-11-05T00:00:00Z'), Infinity)).toBeNull();
+  });
 });

@@ -30,6 +30,8 @@ export function logbookToEvents(entries: any[]): NewEvent[] {
 
 /** 水位衔接检测：logbook 最旧条目与水位空洞 > 10min → gap（recorder 保留期外/WS 长断线） */
 export function detectLogbookGap(watermark: number, oldestEntryTs: number): { from: number; to: number } | null {
+  // 非有限值（如空列表产生的 Infinity）必须丢弃，否则 markGap 会陷入无限循环
+  if (!Number.isFinite(watermark) || !Number.isFinite(oldestEntryTs)) return null;
   if (watermark > 0 && oldestEntryTs - watermark > 10 * 60_000) return { from: watermark, to: oldestEntryTs };
   return null;
 }
@@ -51,7 +53,8 @@ export async function logbookBackfill(db: DB): Promise<{ inserted: number; skipp
   const r = insertEvents(db, evs);
   const maxTs = evs.reduce((m, e) => Math.max(m, e.ts), 0);
   if (maxTs > watermark) setKv(db, 'ha_watermark', String(maxTs));
-  const oldest = evs.reduce((m, e) => Math.min(m, e.ts), Infinity);
+  // 空列表时 oldest 会停留在 Infinity，若直接用于断档回写会无限循环（实机曾卡死事件循环）
+  const oldest = evs.length ? evs.reduce((m, e) => Math.min(m, e.ts), Infinity) : 0;
   const gap = detectLogbookGap(watermark, oldest);
   if (gap) {
     markGap(db, 'ha', gap.from, gap.to);

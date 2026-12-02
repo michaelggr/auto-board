@@ -76,6 +76,8 @@ export function insertEvents(db: DB, events: NewEvent[]): { inserted: number; sk
  * daily 按日期范围传染。UI 必须区分"0 次触发"与"未知"——本函数就是"未知"的来源。
  */
 export function markGap(db: DB, source: 'ha' | 'geek', fromMs: number, toMs: number): void {
+  // 兜底：非有限或倒置区间直接返回，避免 to=Infinity 时死循环写 WAL
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return;
   const keys = db.prepare(`SELECT key FROM automations WHERE source = ? AND deleted_at IS NULL`)
     .all(source) as { key: string }[];
   const upH = db.prepare(`INSERT INTO agg_hourly (source, key, hour_bucket, count, incomplete)
