@@ -1,15 +1,16 @@
 import { requireAuth, requireTvAuth } from '@/lib/auth';
 import { saveAiAnalysis } from '@/lib/board';
+import { getConfig } from '@/lib/config';
 import { getDb } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * 写接口鉴权：配置了 TV_TOKEN 用 TV 令牌；否则退回主看板令牌。
+ * 写接口鉴权：配置了 TV 令牌（环境变量或设置页）用 TV 令牌；否则退回主看板令牌。
  * 不允许“未配置任何令牌就免认证写库”，避免局域网内任意设备篡改大屏。
  */
 function requireWriteAuth(req: Request): Response | null {
-  return process.env.TV_TOKEN ? requireTvAuth(req) : requireAuth(req);
+  return getConfig().tvToken ? requireTvAuth(req) : requireAuth(req);
 }
 
 // POST /api/tv/analysis —— AI 分析结论回写（skill 调完模型后调用）

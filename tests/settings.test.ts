@@ -1,0 +1,123 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import Database from 'better-sqlite3';
+import {
+  getAllSettings, getSetting, saveSettings, setConfigStore,
+} from '@/lib/runtimeSettings';
+import { getConfig } from '@/lib/config';
+import { setBoardToken } from '@/lib/auth';
+import { qrDataUrl } from '@/lib/mijiaLogin';
+
+// ticktickOAuth 内部调用 getDb()，测试里把它指到内存库
+const hoisted = vi.hoisted(() => ({ db: null as any }));
+vi.mock('@/lib/db', () => ({ getDb: () => hoisted.db }));
+
+import {
+  consumeState, createState, disconnectTickTick, exchangeCode, getTickTickStatus,
+} from '@/lib/ticktickOAuth';
+
+let db: Database.Database;
+
+beforeEach(() => {
+  db = new Database(':memory:');
+  db.exec('CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);');
+  hoisted.db = db;
+  setConfigStore(db);            // 注入运行时配置读取器
+});
+
+afterEach(() => {
+  db.close();
+  delete process.env.LASTFM_USER;
+  delete process.env.LASTFM_API_KEY;
+  delete process.env.TICKTICK_TOKEN;
+});
+
+describe('runtimeSettings（运行时配置）', () => {
+  it('写入后立即可读，空串/null 删除', () => {
+    saveSettings(db, { 'lastfm:user': 'alice' });
+    expect(getSetting('lastfm:user')).toBe('alice');
+    saveSettings(db, { 'lastfm:user': '' });
+    expect(getSetting('lastfm:user')).toBeUndefined();
+    saveSettings(db, { 'lastfm:user': 'bob' });
+    saveSettings(db, { 'lastfm:user': null });
+    expect(getSetting('lastfm:user')).toBeUndefined();
+  });
+
+  it('getAllSettings 去掉 cfg: 前缀', () => {
+    saveSettings(db, { 'navidrome:url': 'http://nas:4533' });
+    expect(getAllSettings()['navidrome:url']).toBe('http://nas:4533');
+  });
+
+  it('getConfig 优先级：运行时 > 环境变量；删除后回退环境变量', () => {
+    process.env.LASTFM_USER = 'env-user';
+    expect(getConfig().lastfmUser).toBe('env-user');
+    saveSettings(db, { 'lastfm:user': 'kv-user' });
+    expect(getConfig().lastfmUser).toBe('kv-user');
+    saveSettings(db, { 'lastfm:user': null });
+    expect(getConfig().lastfmUser).toBe('env-user');
+  });
+
+  it('滴答令牌：运行时设置覆盖环境变量', () => {
+    process.env.TICKTICK_TOKEN = 'env-token';
+    saveSettings(db, { 'ticktick:access_token': 'kv-token' });
+    expect(getConfig().ticktickToken).toBe('kv-token');
+  });
+});
+
+describe('ticktickOAuth（state 与令牌交换）', () => {
+  beforeEach(() => {
+    saveSettings(db, {
+      'ticktick:client_id': 'cid',
+      'ticktick:client_secret': 'secret',
+    });
+  });
+
+  it('state 一次性：第二次校验返回 null', () => {
+    const state = createState('http://nas:3423/api/settings/ticktick/callback');
+    expect(consumeState(state)?.redirectUri).toBe('http://nas:3423/api/settings/ticktick/callback');
+    expect(consumeState(state)).toBeNull();       // 重放被拒
+  });
+
+  it('state 过期返回 null', () => {
+    saveSettings(db, {
+      'ticktick:oauth_state': JSON.stringify({ state: 's1', redirectUri: 'http://x/cb', exp: Date.now() - 1 }),
+    });
+    expect(consumeState('s1')).toBeNull();
+  });
+
+  it('exchangeCode 成功后写入 access_token', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ access_token: 'at-123', expires_in: 3600 }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )));
+    await exchangeCode('code-1', 'http://nas:3423/api/settings/ticktick/callback');
+    expect(getSetting('ticktick:access_token')).toBe('at-123');
+    expect(getTickTickStatus().configured).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it('disconnect 清空令牌但保留应用信息', () => {
+    saveSettings(db, { 'ticktick:access_token': 'at' });
+    disconnectTickTick();
+    expect(getSetting('ticktick:access_token')).toBeUndefined();
+    expect(getSetting('ticktick:client_id')).toBe('cid');
+    expect(getTickTickStatus().configured).toBe(false);
+  });
+});
+
+describe('auth 令牌轮转', () => {
+  it('setBoardToken 后新令牌立即生效', async () => {
+    const { requireAuth } = await import('@/lib/auth');
+    const g = globalThis as Record<string, unknown>;
+    g.__abToken = 'old';
+    setBoardToken('new-token');
+    const req = new Request('http://nas:3423/api/settings', { headers: { 'x-auth-token': 'new-token' } });
+    expect(requireAuth(req)).toBeNull();
+  });
+});
+
+describe('米家二维码', () => {
+  it('qrDataUrl 返回 PNG data URL', async () => {
+    const url = await qrDataUrl('https://example.com/qr');
+    expect(url.startsWith('data:image/png;base64,')).toBe(true);
+  });
+});

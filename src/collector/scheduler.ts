@@ -42,17 +42,22 @@ export function startCollector(db: DB): void {
     });
   }
 
-  // ---- 极客版半边（未配 GATEWAY_URL 跳过；未输码前任务在入口抛错被吞）----
-  if (cfg.gatewayUrl) {
-    const session = getGeekSession((e) => console.log(`[collector] 极客版会话 ${e}`));
-    registerOnce('__ab_geek', () => {
-      // 连上后的首次全量同步（此后每 5 min 走定时）
-      const once = (e: string) => { if (e === 'connected') queue.run(() => syncGeekList(db, session)).catch((er) => log('geek_sync', er)); };
-      session.addOnceListener(once);
-      setInterval(() => queue.run(() => collectGeekLog(db, session)).catch((e) => log('geek_log', e)), 60_000);
-      setInterval(() => queue.run(() => syncGeekList(db, session)).catch((e) => log('geek_sync', e)), 300_000);
-    });
-  }
+  // ---- 极客版半边：无条件注册，会话连接成功后自动开始采集（设置页保存后无需重启）----
+  const session = getGeekSession((e) => console.log(`[collector] 极客版会话 ${e}`));
+  registerOnce('__ab_geek', () => {
+    // 连上后的首次全量同步（此后每 5 min 走定时）
+    const once = (e: string) => { if (e === 'connected') queue.run(() => syncGeekList(db, session)).catch((er) => log('geek_sync', er)); };
+    session.addOnceListener(once);
+    // 未连接时直接跳过，避免每分钟刷“会话未建立”日志
+    setInterval(() => {
+      if (session.status !== 'connected') return;
+      queue.run(() => collectGeekLog(db, session)).catch((e) => log('geek_log', e));
+    }, 60_000);
+    setInterval(() => {
+      if (session.status !== 'connected') return;
+      queue.run(() => syncGeekList(db, session)).catch((e) => log('geek_sync', e));
+    }, 300_000);
+  });
 
   // ---- 维护：WAL 合并 30min / 清理 6h / 备份 24h ----
   registerOnce('__ab_maint', () => {

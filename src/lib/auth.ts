@@ -1,21 +1,28 @@
 import crypto from 'crypto';
+import { getConfig } from '@/lib/config';
+import { getSetting } from '@/lib/runtimeSettings';
 
 const g = globalThis as { __abToken?: string };
 
 /**
- * 启动时生成访问令牌并打进容器日志（用户复制到前端遮罩）。
- * BOARD_TOKEN 环境变量可固定（NAS 重启不换码）；否则每次启动随机。
+ * 启动时确定访问令牌并打进容器日志（用户复制到前端遮罩）。
+ * 优先级：设置页保存的令牌 > BOARD_TOKEN 环境变量 > 每次启动随机。
  * 幂等：多次调用返回同一令牌。
  */
 export function initToken(): string {
   if (!g.__abToken) {
-    g.__abToken = process.env.BOARD_TOKEN || crypto.randomBytes(16).toString('hex');
+    g.__abToken = getSetting('auth:board_token') || process.env.BOARD_TOKEN || crypto.randomBytes(16).toString('hex');
     console.log('========================================');
     console.log(`[auto-board] 访问令牌: ${g.__abToken}`);
-    console.log('（从容器日志复制，粘贴到网页遮罩；BOARD_TOKEN 可固定它）');
+    console.log('（从容器日志复制，粘贴到网页遮罩；也可在设置页修改）');
     console.log('========================================');
   }
   return g.__abToken;
+}
+
+/** 设置页修改令牌后立即生效（无需重启） */
+export function setBoardToken(token: string): void {
+  g.__abToken = token;
 }
 
 /**
@@ -48,7 +55,7 @@ export function requireAuth(req: Request): Response | null {
  * - 配置后：接受 X-TV-Token 头或 ?token= 查询参数（电视浏览器可直接粘 URL）
  */
 export function requireTvAuth(req: Request): Response | null {
-  const expected = process.env.TV_TOKEN;
+  const expected = getConfig().tvToken;
   if (!expected) return null;
   const url = new URL(req.url);
   const got = req.headers.get('x-tv-token') ?? url.searchParams.get('token');
@@ -58,5 +65,5 @@ export function requireTvAuth(req: Request): Response | null {
 
 /** 音频代理签名密钥：优先 TV_TOKEN，其次启动令牌，最后固定值 */
 export function getSigningSecret(): string {
-  return process.env.TV_TOKEN || g.__abToken || process.env.BOARD_TOKEN || 'auto-board';
+  return getConfig().tvToken || g.__abToken || process.env.BOARD_TOKEN || 'auto-board';
 }

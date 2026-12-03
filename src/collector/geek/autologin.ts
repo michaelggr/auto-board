@@ -6,8 +6,6 @@ import { getDb } from '@/lib/db';
 import { getConfig } from '@/lib/config';
 import { syncGeekList } from './sync';
 
-const AUTH_FILE = process.env.MIJIA_AUTH_FILE || '/data/mijia-auth.json';
-const GATEWAY_DID = process.env.MIJIA_GATEWAY_DID || '1184711570';
 const INTERVAL_MS = 60_000;
 const FIRST_DELAY_MS = 5_000;
 
@@ -20,6 +18,12 @@ interface AutoLoginState {
 
 const g = globalThis as { __abGeekAutoLogin?: AutoLoginState };
 
+/** 授权文件与网关 DID 都从运行时配置读取：设置页扫码后可立即生效，无需重启 */
+function authContext(): { authFile: string; gatewayDid: string } {
+  const cfg = getConfig();
+  return { authFile: cfg.mijiaAuthFile, gatewayDid: cfg.mijiaGatewayDid };
+}
+
 interface ConnectInfo {
   passcode: string;
   /** 云端下发的网关地址；可能为空，此时回退 GATEWAY_URL */
@@ -29,6 +33,7 @@ interface ConnectInfo {
 /** 子进程取码 + 网关地址：xgg-core 是 ESM，放独立脚本里跑，避免打进 Next bundle */
 function fetchConnectInfo(): Promise<ConnectInfo> {
   const script = path.join(process.cwd(), 'scripts', 'fetch-passcode.mjs');
+  const { authFile, gatewayDid } = authContext();
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
@@ -36,7 +41,7 @@ function fetchConnectInfo(): Promise<ConnectInfo> {
       {
         timeout: 25_000,
         maxBuffer: 64 * 1024,
-        env: { ...process.env, MIJIA_AUTH_FILE: AUTH_FILE, MIJIA_GATEWAY_DID: GATEWAY_DID },
+        env: { ...process.env, MIJIA_AUTH_FILE: authFile, MIJIA_GATEWAY_DID: gatewayDid },
       },
       (err, stdout, stderr) => {
         if (err) { reject(new Error(String(stderr || err.message).slice(0, 300))); return; }
@@ -57,8 +62,9 @@ async function tryAutoLogin(): Promise<void> {
   if (!state || state.busy) return;
   const session = getGeekSession();
   if (session.status !== 'disconnected') return;      // 已连/正在连都不抢
-  if (!fs.existsSync(AUTH_FILE)) {
-    setError(state, `未找到云端授权文件 ${AUTH_FILE}`);
+  const { authFile } = authContext();
+  if (!fs.existsSync(authFile)) {
+    setError(state, `未找到云端授权文件 ${authFile}`);
     return;
   }
   state.busy = true;
@@ -79,6 +85,13 @@ async function tryAutoLogin(): Promise<void> {
   } finally {
     state.busy = false;
   }
+}
+
+/** 设置页扫码授权成功后调用：断开旧会话并立即重连，不用等 60s 轮询 */
+export async function triggerGeekRelogin(): Promise<void> {
+  const session = getGeekSession();
+  if (session.status === 'connected') await session.close();
+  await tryAutoLogin();
 }
 
 /** 错误信息变化才打日志，避免每 60s 刷屏 */

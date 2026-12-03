@@ -1,5 +1,6 @@
 import { getDb } from '@/lib/db';
 import { getGeekSession } from '@/collector/geek/session';
+import { getAutoLoginState } from '@/collector/geek/autologin';
 
 // GET /api/health —— 两侧连接状态、数据新鲜度、断档摘要（设计 §10）
 export async function GET() {
@@ -14,7 +15,7 @@ export async function GET() {
   ).all(since) as { source: string; c: number }[];
   return Response.json({
     ok: true,
-    geek: { status: geek.status, lastError: geek.lastError ?? null },
+    geek: { status: geek.status, lastError: geek.lastError ?? null, autoLogin: getAutoLoginState() },
     ha: { connected: ha?.isConnected() ?? false },
     geekWatermark: watermark ? Number(watermark.v) : 0,
     gapBuckets24h: Object.fromEntries(gaps.map((r) => [r.source, r.c])),

@@ -1,4 +1,7 @@
+import { getSetting } from '@/lib/runtimeSettings';
+
 // env 解析：全部惰性、全部可选。HA/网关缺失时对应半边停采，不阻塞另一侧。
+// 优先级：运行时设置（kv，设置页写入）> 环境变量 > 默认值。
 export interface Config {
   host: string;
   port: number;
@@ -41,6 +44,10 @@ export interface Config {
   bilibiliCookie?: string;
   /** 音箱访问 auto-board 的地址；不配则从请求 Host 推断 */
   publicBaseUrl?: string;
+  /** 米家云端授权文件路径（扫码授权后由 xgg-core 写入） */
+  mijiaAuthFile: string;
+  /** 中枢网关 DID，用于云端取码与地址发现 */
+  mijiaGatewayDid: string;
 }
 
 export function getConfig(): Config {
@@ -51,28 +58,34 @@ export function getConfig(): Config {
     tz: process.env.TZ || 'Asia/Shanghai',
     haUrl: process.env.HA_URL || undefined,
     haToken: process.env.HA_TOKEN || undefined,
-    gatewayUrl: process.env.GATEWAY_URL || undefined,
+    gatewayUrl: getSetting('gateway:url') ?? (process.env.GATEWAY_URL || undefined),
     autoCode: process.env.GATEWAY_AUTO_CODE === '1',
     dbPath,
     dataDir: dbPath.slice(0, dbPath.lastIndexOf('/')) || './data',
-    ticktickToken: process.env.TICKTICK_TOKEN || undefined,
+    ticktickToken: getSetting('ticktick:access_token') ?? (process.env.TICKTICK_TOKEN || undefined),
     // 国内滴答清单默认 dida365；TICKTICK_BASE_URL 可覆盖为 https://api.ticktick.com/open/v1
-    ticktickBaseUrl: process.env.TICKTICK_BASE_URL || 'https://api.dida365.com/open/v1',
-    tvToken: process.env.TV_TOKEN || undefined,
+    ticktickBaseUrl: getSetting('ticktick:base_url') ?? (process.env.TICKTICK_BASE_URL || 'https://api.dida365.com/open/v1'),
+    tvToken: getSetting('auth:tv_token') ?? (process.env.TV_TOKEN || undefined),
     tvRefreshSec: Math.max(15, parseInt(process.env.TV_REFRESH_SEC || '60', 10) || 60),
-    lastfmApiKey: process.env.LASTFM_API_KEY || undefined,
-    lastfmUser: process.env.LASTFM_USER || undefined,
-    lastfmBaseUrl: process.env.LASTFM_BASE_URL || 'https://ws.audioscrobbler.com/2.0/',
-    tvSpeakerEntity: process.env.TV_SPEAKER_ENTITY || undefined,
-    tvSpeakerService: process.env.TV_SPEAKER_SERVICE || 'media_player.play_media',
+    lastfmApiKey: getSetting('lastfm:api_key') ?? (process.env.LASTFM_API_KEY || undefined),
+    lastfmUser: getSetting('lastfm:user') ?? (process.env.LASTFM_USER || undefined),
+    lastfmBaseUrl: getSetting('lastfm:base_url') ?? (process.env.LASTFM_BASE_URL || 'https://ws.audioscrobbler.com/2.0/'),
+    tvSpeakerEntity: getSetting('play:speaker_entity') ?? (process.env.TV_SPEAKER_ENTITY || undefined),
+    tvSpeakerService: getSetting('play:speaker_service') ?? (process.env.TV_SPEAKER_SERVICE || 'media_player.play_media'),
     itunesCountry: process.env.ITUNES_COUNTRY || 'CN',
     itunesBaseUrl: process.env.ITUNES_BASE_URL || 'https://itunes.apple.com',
-    navidromeUrl: process.env.NAVIDROME_URL || undefined,
-    navidromeUser: process.env.NAVIDROME_USER || undefined,
-    navidromePassword: process.env.NAVIDROME_PASSWORD || undefined,
-    navidromeFormat: process.env.NAVIDROME_FORMAT || 'mp3',
-    bilibiliEnabled: process.env.BILIBILI_ENABLED !== '0',
-    bilibiliCookie: process.env.BILIBILI_COOKIE || undefined,
-    publicBaseUrl: process.env.PUBLIC_BASE_URL || undefined,
+    navidromeUrl: getSetting('navidrome:url') ?? (process.env.NAVIDROME_URL || undefined),
+    navidromeUser: getSetting('navidrome:user') ?? (process.env.NAVIDROME_USER || undefined),
+    navidromePassword: getSetting('navidrome:password') ?? (process.env.NAVIDROME_PASSWORD || undefined),
+    navidromeFormat: getSetting('navidrome:format') ?? (process.env.NAVIDROME_FORMAT || 'mp3'),
+    // 运行时开关优先：设置页可写入 bilibili:enabled=0 关闭
+    bilibiliEnabled:
+      getSetting('bilibili:enabled') !== undefined
+        ? getSetting('bilibili:enabled') !== '0'
+        : process.env.BILIBILI_ENABLED !== '0',
+    bilibiliCookie: getSetting('bilibili:cookie') ?? (process.env.BILIBILI_COOKIE || undefined),
+    publicBaseUrl: getSetting('play:public_base_url') ?? (process.env.PUBLIC_BASE_URL || undefined),
+    mijiaAuthFile: getSetting('mijia:auth_file') ?? (process.env.MIJIA_AUTH_FILE || '/data/mijia-auth.json'),
+    mijiaGatewayDid: getSetting('mijia:gateway_did') ?? (process.env.MIJIA_GATEWAY_DID || '1184711570'),
   };
 }
