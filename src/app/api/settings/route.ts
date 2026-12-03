@@ -4,6 +4,7 @@ import { getConfig } from '@/lib/config';
 import { getDb } from '@/lib/db';
 import { getSetting, saveSettings } from '@/lib/runtimeSettings';
 import { getTickTickStatus } from '@/lib/ticktickOAuth';
+import { isLlmConfigured } from '@/lib/llm';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,12 @@ export async function GET(req: Request) {
       direct: Boolean(getSetting('ha:url') && getSetting('ha:token')),
       url: getSetting('ha:url') ?? null,
     },
+    llm: {
+      enabled: cfg.llmEnabled,
+      configured: isLlmConfigured(),
+      baseUrl: cfg.llmBaseUrl ?? null,
+      model: cfg.llmModel ?? null,
+    },
   });
 }
 
@@ -47,6 +54,7 @@ interface SettingsBody {
   boardToken?: string | null;
   tvToken?: string | null;
   ha?: { url?: string | null; token?: string | null };
+  llm?: { enabled?: boolean; baseUrl?: string | null; apiKey?: string | null; model?: string | null };
 }
 
 /**
@@ -85,6 +93,12 @@ export async function PUT(req: Request) {
   if (body.ha) {
     putField(patch, 'ha:url', body.ha.url);
     putField(patch, 'ha:token', body.ha.token);
+  }
+  if (body.llm) {
+    if (body.llm.enabled !== undefined) patch['llm:enabled'] = body.llm.enabled ? '1' : '0';
+    putField(patch, 'llm:base_url', body.llm.baseUrl);
+    putField(patch, 'llm:api_key', body.llm.apiKey);
+    putField(patch, 'llm:model', body.llm.model);
   }
 
   // 主看板令牌：仅当传入非空字符串时轮转，避免误清空导致锁死

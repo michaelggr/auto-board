@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BoardData } from '@/lib/board';
 import type { TaskItem } from '@/lib/taskView';
 import './tv.css';
@@ -207,6 +207,7 @@ export default function TvPage() {
   const [data, setData] = useState<BoardData | null>(null);
   const [error, setError] = useState('');
   const [clock, setClock] = useState('');
+  const analyzeRequested = useRef(false);   // 防止同一次打开重复触发分析
 
   useEffect(() => {
     setToken(readToken());
@@ -245,6 +246,31 @@ export default function TvPage() {
     const id = setInterval(load, (data?.tv.refreshSec ?? 60) * 1000);
     return () => clearInterval(id);
   }, [ready, load, data?.tv.refreshSec]);
+
+  // 打开看板时让服务端用大模型分析当天内容；未配置大模型时接口返回 disabled，不影响页面
+  const triggerAnalyze = useCallback(() => {
+    if (analyzeRequested.current) return;
+    analyzeRequested.current = true;
+    const headers: Record<string, string> = token ? { 'x-tv-token': token } : {};
+    fetch('/api/tv/analyze?async=1', { method: 'POST', headers }).catch(() => {});
+  }, [token]);
+
+  useEffect(() => {
+    if (!ready) return;
+    triggerAnalyze();
+  }, [ready, triggerAnalyze]);
+
+  // 从别的输入源切回电视页面时视为「重新打开」，再分析一次
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      analyzeRequested.current = false;
+      triggerAnalyze();
+      load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [triggerAnalyze, load]);
 
   if (!data) {
     return (

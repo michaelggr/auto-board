@@ -43,6 +43,11 @@ export interface Config {
   mijiaAuthFile: string;
   /** 中枢网关 DID，用于云端取码与地址发现 */
   mijiaGatewayDid: string;
+  /** 内置大模型分析：OpenAI 兼容接口，四项齐了才真正启用 */
+  llmEnabled: boolean;
+  llmBaseUrl?: string;
+  llmApiKey?: string;
+  llmModel?: string;
 }
 
 export function getConfig(): Config {
@@ -79,5 +84,13 @@ export function getConfig(): Config {
     publicBaseUrl: getSetting('play:public_base_url') ?? (process.env.PUBLIC_BASE_URL || undefined),
     mijiaAuthFile: getSetting('mijia:auth_file') ?? (process.env.MIJIA_AUTH_FILE || '/data/mijia-auth.json'),
     mijiaGatewayDid: getSetting('mijia:gateway_did') ?? (process.env.MIJIA_GATEWAY_DID || '1184711570'),
+    // 大模型分析：默认开启开关，但地址/密钥/模型齐了才会真正触发调用
+    llmEnabled:
+      getSetting('llm:enabled') !== undefined
+        ? getSetting('llm:enabled') !== '0'
+        : process.env.LLM_ENABLED !== '0',
+    llmBaseUrl: getSetting('llm:base_url') ?? (process.env.LLM_BASE_URL || undefined),
+    llmApiKey: getSetting('llm:api_key') ?? (process.env.LLM_API_KEY || undefined),
+    llmModel: getSetting('llm:model') ?? (process.env.LLM_MODEL || undefined),
   };
 }

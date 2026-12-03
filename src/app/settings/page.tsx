@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStatus } from '@/components/Status';
 import {
-  HACard, MijiaCard, NavidromeCard, PlayCard, TickTickCard, TokenCard,
+  HACard, LlmCard, MijiaCard, NavidromeCard, PlayCard, TickTickCard, TokenCard,
   type SettingsState,
 } from './cards';
 
@@ -55,6 +55,7 @@ export default function SettingsPage() {
           <NavidromeCard initial={state.navidrome} onChanged={load} />
           <PlayCard initial={state.play} onChanged={load} />
           <HACard initial={state.ha} onChanged={load} />
+          <LlmCard initial={state.llm} onChanged={load} />
           <TokenCard initial={state.auth} onChanged={load} />
         </div>
       )}

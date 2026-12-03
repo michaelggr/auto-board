@@ -18,11 +18,14 @@ metadata:
 - 每日推荐歌：默认取 B 站音乐排行榜，无需配置；排行榜不可用时自动从本地音乐库随机挑一首
 - 可选：`NAVIDROME_URL` / `NAVIDROME_USER` / `NAVIDROME_PASSWORD`（极空间上的 Navidrome 本地音乐库），作为推荐兜底与播放备选
 - 可选：`TV_SPEAKER_ENTITY`（HA 音箱实体）与 `TV_SPEAKER_SERVICE`（默认 `media_player.play_media`），配置后音乐卡片出现“播放试听”按钮
+- 可选：在设置页「大模型分析」填 OpenAI 兼容接口后，打开 `/tv` 会自动分析；本 skill 仍可用于手动/外部 AI 分析
 - 如果配置了 `TV_TOKEN`，所有命令都要带 `--token`
 
 脚本只用 Node 18+ 内置 `fetch`，不需要安装依赖。
 
 ## 工作流
+
+> 如果 auto-board 设置页已配置大模型，打开 `/tv` 会自动分析，无需手动执行本流程；下面的脚本用于外部 AI 或排查。
 
 ### 1. 采集上下文
 

@@ -10,6 +10,7 @@ export interface SettingsState {
   play: { speakerEntity: string | null; speakerService: string; publicBaseUrl: string | null };
   auth: { boardTokenCustomized: boolean; tvTokenConfigured: boolean };
   ha: { direct: boolean; url: string | null };
+  llm: { enabled: boolean; configured: boolean; baseUrl: string | null; model: string | null };
 }
 
 type Api = ReturnType<typeof useStatus>['api'];
@@ -300,6 +301,62 @@ export function HACard({ initial, onChanged }: { initial: SettingsState['ha']; o
       </Field>
       <div style={rowStyle}>
         <button className="btn btn-primary" onClick={persist}>保存</button>
+      </div>
+      {msg && <p style={okStyle}>{msg}</p>}
+      {err && <p style={errStyle}>{err}</p>}
+    </Card>
+  );
+}
+
+/** 大模型分析：OpenAI 兼容接口，打开看板时自动分析当天内容 */
+export function LlmCard({ initial, onChanged }: { initial: SettingsState['llm']; onChanged: Changed }) {
+  const { api } = useStatus();
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [baseUrl, setBaseUrl] = useState(initial.baseUrl ?? '');
+  const [apiKey, setApiKey] = useState('');
+  const [model, setModel] = useState(initial.model ?? '');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const persist = async () => {
+    setBusy(true); setErr(''); setMsg('');
+    try {
+      const r = await save(api, {
+        llm: {
+          enabled,
+          baseUrl: baseUrl.trim() || null,
+          apiKey: apiKey.trim() || undefined,   // 留空沿用已保存密钥
+          model: model.trim() || null,
+        },
+      });
+      if (!r.ok) { setErr(r.error ?? '保存失败'); return; }
+      setApiKey('');
+      setMsg('已保存，打开电视看板时会自动分析');
+      await onChanged();
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Card title="大模型分析" hint={initial.configured ? '已配置' : '未配置'}>
+      <p className="card-hint">
+        填 OpenAI 兼容接口（DeepSeek、通义、智谱、月之暗面等）。配置后打开电视看板会自动分析当天任务与设备数据；不配置则使用规则建议。分析在服务端完成，不需要电脑常开。
+      </p>
+      <label style={{ ...rowStyle, fontSize: 12 }}>
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        打开看板时自动分析
+      </label>
+      <Field label="接口地址">
+        <input className="input" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.deepseek.com/v1" />
+      </Field>
+      <Field label={`API Key${initial.configured ? '（已保存，留空沿用）' : ''}`}>
+        <input className="input" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-..." />
+      </Field>
+      <Field label="模型名称">
+        <input className="input" value={model} onChange={(e) => setModel(e.target.value)} placeholder="deepseek-chat" />
+      </Field>
+      <div style={rowStyle}>
+        <button className="btn btn-primary" onClick={persist} disabled={busy}>{busy ? '保存中…' : '保存'}</button>
       </div>
       {msg && <p style={okStyle}>{msg}</p>}
       {err && <p style={errStyle}>{err}</p>}
