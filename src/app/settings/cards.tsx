@@ -234,28 +234,21 @@ export function NavidromeCard({ initial, onChanged }: { initial: SettingsState['
 /** 播放：音箱实体、服务、对外地址 */
 export function PlayCard({ initial, onChanged }: { initial: SettingsState['play']; onChanged: Changed }) {
   const { api } = useStatus();
-  const [speakerEntity, setSpeakerEntity] = useState(initial.speakerEntity ?? '');
-  const [speakerService, setSpeakerService] = useState(initial.speakerService);
   const [publicBaseUrl, setPublicBaseUrl] = useState(initial.publicBaseUrl ?? '');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
   const persist = async () => {
     setErr(''); setMsg('');
-    const r = await save(api, { play: { speakerEntity, speakerService, publicBaseUrl } });
+    const r = await save(api, { play: { publicBaseUrl } });
     if (!r.ok) { setErr(r.error ?? '保存失败'); return; }
     setMsg('已保存');
     await onChanged();
   };
 
   return (
-    <Card title="播放" hint={initial.speakerEntity ? '已配置' : '未配置'}>
-      <Field label="音箱实体">
-        <input className="input" value={speakerEntity} onChange={(e) => setSpeakerEntity(e.target.value)} placeholder="media_player.xiaoai_speaker" />
-      </Field>
-      <Field label="HA 播放服务">
-        <input className="input" value={speakerService} onChange={(e) => setSpeakerService(e.target.value)} placeholder="media_player.play_media" />
-      </Field>
+    <Card title="应用地址" hint={initial.publicBaseUrl ? '已配置' : '未配置'}>
+      <p className="card-hint">今日一听改为在电视/投影上直接播放，无需配置音箱。</p>
       <Field label="应用对外地址（电视经 HA 面板打开时必填）">
         <input className="input" value={publicBaseUrl} onChange={(e) => setPublicBaseUrl(e.target.value)} placeholder="http://192.168.0.14:3423" />
       </Field>

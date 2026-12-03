@@ -105,61 +105,91 @@ function AlertPanel({ data }: { data: BoardData }) {
   );
 }
 
-/** 今日一听：优先 AI 推荐，其次 B 站排行榜每日推荐；配置了音箱后可一键播放 */
+/** 今日一听：直接用电视/投影播放（页面打开自动开始），不经过 HA 音箱 */
 function MusicCard({
   music,
-  playable,
   token,
 }: {
   music: { artist: string; title: string; reason?: string; image?: string } | null;
-  playable: boolean;
   token: string | null;
 }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'err'>('idle');
+  const [state, setState] = useState<'loading' | 'playing' | 'paused' | 'err'>('loading');
   const [error, setError] = useState('');
-  const [sent, setSent] = useState('');
+  const [src, setSrc] = useState('');
+  const [source, setSource] = useState('');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const requested = useRef(false);
 
-  const play = async () => {
-    if (state === 'busy') return;
-    setState('busy');
+  // 向服务端要当天的音频地址（B 站优先，相对路径经看板同源代理）
+  const loadTrack = useCallback(async () => {
+    setState('loading');
     setError('');
-    setSent('');
     try {
-      const res = await fetch('/api/tv/play', {
-        method: 'POST',
+      const res = await fetch('/api/tv/track', {
         headers: token ? { 'x-tv-token': token } : {},
+        cache: 'no-store',
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        const sourceLabel =
-          data.source === 'bilibili' ? 'B 站'
-            : data.source === 'local' ? '本地库'
-              : data.source === 'artist' ? '同艺术家'
-                : '30 秒试听';
-        setState('ok');
-        setSent(
-          data.substituted && data.playing
-            ? `已发送（${sourceLabel}）：${data.playing.title}`
-            : `已发送到音箱 · ${sourceLabel}`,
-        );
-        setTimeout(() => setState('idle'), 6000);
-      } else {
+      if (!res.ok || !data.url) {
         setState('err');
-        setError(String(data.error ?? '播放失败'));
-        setTimeout(() => setState('idle'), 8000);
+        setError(String(data.error ?? `无法获取音频（${res.status}）`));
+        return;
       }
+      setSrc(String(data.url));
+      setSource(String(data.source ?? ''));
     } catch {
       setState('err');
-      setError('网络异常，未发送到音箱');
-      setTimeout(() => setState('idle'), 8000);
+      setError('网络异常，无法获取音频');
+    }
+  }, [token]);
+
+  // 页面打开时只自动播放一次；之后 60 秒数据刷新不会重播
+  useEffect(() => {
+    if (requested.current || !music) return;
+    requested.current = true;
+    void loadTrack();
+  }, [music, loadTrack]);
+
+  // 拿到地址后自动开播（App 已允许无手势媒体播放）
+  useEffect(() => {
+    if (!src) return;
+    const a = audioRef.current;
+    if (!a) return;
+    a.play().then(() => setState('playing')).catch(() => setState('paused'));
+  }, [src]);
+
+  const toggle = () => {
+    const a = audioRef.current;
+    if (!a || !src) { void loadTrack(); return; }
+    if (a.paused) {
+      a.play().then(() => setState('playing')).catch(() => {
+        setState('err');
+        setError('浏览器拦截了自动播放，请再点一次');
+      });
+    } else {
+      a.pause();
+      setState('paused');
     }
   };
 
   if (!music) return null;
-  const label = { idle: '播放试听', busy: '发送中…', ok: '已发送', err: '重试' }[state];
-  const note = state === 'err' ? error : state === 'ok' ? sent : music.reason;
+  const sourceLabel = source === 'bilibili' ? 'B 站'
+    : source === 'local' ? '本地库'
+      : source === 'artist' ? '同艺术家'
+        : source === 'preview' ? '30 秒试听' : '';
+  const label = state === 'loading' ? '准备中…' : state === 'playing' ? '暂停' : state === 'paused' ? '播放' : '重试';
+  const note = state === 'err' ? error
+    : state === 'playing' ? `正在播放${sourceLabel ? ` · ${sourceLabel}` : ''}`
+      : music.reason;
   return (
     <section className="tv-music">
+      <audio
+        ref={audioRef}
+        src={src || undefined}
+        preload="auto"
+        onEnded={() => setState('paused')}
+        onError={() => { if (src) { setState('err'); setError('音频加载失败'); } }}
+      />
       <div className="tv-music-cover">
         <i />
         {music.image && (
@@ -170,17 +200,15 @@ function MusicCard({
         <span className="tv-music-tag">今日一听</span>
         <b>{music.title}</b>
         <span className="tv-music-artist">{music.artist}</span>
-        {note ? <small className={state === 'err' ? 'err' : state === 'ok' ? 'ok' : ''}>{note}</small> : null}
+        {note ? <small className={state === 'err' ? 'err' : state === 'playing' ? 'ok' : ''}>{note}</small> : null}
       </div>
-      {playable && (
-        <button
-          className={`tv-music-play state-${state}`}
-          onClick={play}
-          disabled={state === 'busy'}
-        >
-          {label}
-        </button>
-      )}
+      <button
+        className={`tv-music-play state-${state}`}
+        onClick={toggle}
+        disabled={state === 'loading'}
+      >
+        {label}
+      </button>
     </section>
   );
 }
@@ -351,7 +379,7 @@ export default function TvPage() {
               </li>
             ))}
           </ul>
-          <MusicCard music={music} playable={data.tv.playable} token={token} />
+          <MusicCard music={music} token={token} />
         </section>
 
         <section className="tv-col">

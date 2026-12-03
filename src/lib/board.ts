@@ -180,7 +180,7 @@ export async function getBoardData(db: DB, now = Date.now()): Promise<BoardData>
     tv: {
       refreshSec: cfg.tvRefreshSec,
       tokenRequired: Boolean(cfg.tvToken),
-      playable: Boolean(cfg.tvSpeakerEntity),
+      playable: true,   // 音频改由电视/投影直接播放，不再依赖 HA 音箱
     },
   };
 }
