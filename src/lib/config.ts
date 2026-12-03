@@ -19,11 +19,6 @@ export interface Config {
   tvToken?: string;
   /** TV 页面自动刷新秒数 */
   tvRefreshSec: number;
-  /** Last.fm 听歌记录与推荐：两项都配才启用 */
-  lastfmApiKey?: string;
-  lastfmUser?: string;
-  /** Last.fm API 地址，国内可改成自建反代 */
-  lastfmBaseUrl: string;
   /** 试听播放：HA 里的音箱实体，留空则看板不显示播放按钮 */
   tvSpeakerEntity?: string;
   /** HA 播放服务，小爱可用 xiaomi_miot.play_url，其他音箱默认 media_player.play_media */
@@ -67,9 +62,6 @@ export function getConfig(): Config {
     ticktickBaseUrl: getSetting('ticktick:base_url') ?? (process.env.TICKTICK_BASE_URL || 'https://api.dida365.com/open/v1'),
     tvToken: getSetting('auth:tv_token') ?? (process.env.TV_TOKEN || undefined),
     tvRefreshSec: Math.max(15, parseInt(process.env.TV_REFRESH_SEC || '60', 10) || 60),
-    lastfmApiKey: getSetting('lastfm:api_key') ?? (process.env.LASTFM_API_KEY || undefined),
-    lastfmUser: getSetting('lastfm:user') ?? (process.env.LASTFM_USER || undefined),
-    lastfmBaseUrl: getSetting('lastfm:base_url') ?? (process.env.LASTFM_BASE_URL || 'https://ws.audioscrobbler.com/2.0/'),
     tvSpeakerEntity: getSetting('play:speaker_entity') ?? (process.env.TV_SPEAKER_ENTITY || undefined),
     tvSpeakerService: getSetting('play:speaker_service') ?? (process.env.TV_SPEAKER_SERVICE || 'media_player.play_media'),
     itunesCountry: process.env.ITUNES_COUNTRY || 'CN',

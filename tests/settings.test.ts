@@ -26,8 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
   db.close();
-  delete process.env.LASTFM_USER;
-  delete process.env.LASTFM_API_KEY;
+  delete process.env.TV_SPEAKER_ENTITY;
   delete process.env.TICKTICK_TOKEN;
   delete process.env.HA_URL;
   delete process.env.HA_TOKEN;
@@ -35,13 +34,13 @@ afterEach(() => {
 
 describe('runtimeSettings（运行时配置）', () => {
   it('写入后立即可读，空串/null 删除', () => {
-    saveSettings(db, { 'lastfm:user': 'alice' });
-    expect(getSetting('lastfm:user')).toBe('alice');
-    saveSettings(db, { 'lastfm:user': '' });
-    expect(getSetting('lastfm:user')).toBeUndefined();
-    saveSettings(db, { 'lastfm:user': 'bob' });
-    saveSettings(db, { 'lastfm:user': null });
-    expect(getSetting('lastfm:user')).toBeUndefined();
+    saveSettings(db, { 'navidrome:user': 'alice' });
+    expect(getSetting('navidrome:user')).toBe('alice');
+    saveSettings(db, { 'navidrome:user': '' });
+    expect(getSetting('navidrome:user')).toBeUndefined();
+    saveSettings(db, { 'navidrome:user': 'bob' });
+    saveSettings(db, { 'navidrome:user': null });
+    expect(getSetting('navidrome:user')).toBeUndefined();
   });
 
   it('getAllSettings 去掉 cfg: 前缀', () => {
@@ -50,12 +49,12 @@ describe('runtimeSettings（运行时配置）', () => {
   });
 
   it('getConfig 优先级：运行时 > 环境变量；删除后回退环境变量', () => {
-    process.env.LASTFM_USER = 'env-user';
-    expect(getConfig().lastfmUser).toBe('env-user');
-    saveSettings(db, { 'lastfm:user': 'kv-user' });
-    expect(getConfig().lastfmUser).toBe('kv-user');
-    saveSettings(db, { 'lastfm:user': null });
-    expect(getConfig().lastfmUser).toBe('env-user');
+    process.env.TV_SPEAKER_ENTITY = 'media_player.env';
+    expect(getConfig().tvSpeakerEntity).toBe('media_player.env');
+    saveSettings(db, { 'play:speaker_entity': 'media_player.kv' });
+    expect(getConfig().tvSpeakerEntity).toBe('media_player.kv');
+    saveSettings(db, { 'play:speaker_entity': null });
+    expect(getConfig().tvSpeakerEntity).toBe('media_player.env');
   });
 
   it('滴答令牌：运行时设置覆盖环境变量', () => {

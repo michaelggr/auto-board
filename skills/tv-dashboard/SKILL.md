@@ -15,8 +15,8 @@ metadata:
 - auto-board 正在运行，`/tv` 可访问
 - auto-board 已配置 `TICKTICK_TOKEN`（滴答清单开放 API 令牌）
 - auto-board 已配置 `HA_URL` / `HA_TOKEN`（设备数据来源，小米设备需先接入 HA）
-- 可选：`LASTFM_API_KEY` / `LASTFM_USER`（听歌记录与每日推荐），未配置时看板自动隐藏音乐卡片
-- 可选：`NAVIDROME_URL` / `NAVIDROME_USER` / `NAVIDROME_PASSWORD`（极空间上的 Navidrome 本地音乐库），配置后优先播放本地资源
+- 每日推荐歌：默认取 B 站音乐排行榜，无需配置；排行榜不可用时自动从本地音乐库随机挑一首
+- 可选：`NAVIDROME_URL` / `NAVIDROME_USER` / `NAVIDROME_PASSWORD`（极空间上的 Navidrome 本地音乐库），作为推荐兜底与播放备选
 - 可选：`TV_SPEAKER_ENTITY`（HA 音箱实体）与 `TV_SPEAKER_SERVICE`（默认 `media_player.play_media`），配置后音乐卡片出现“播放试听”按钮
 - 如果配置了 `TV_TOKEN`，所有命令都要带 `--token`
 
@@ -38,8 +38,8 @@ node scripts/collect.mjs --base http://<auto-board地址>:3423 --token <TV_TOKEN
 - `devices.alerts[]`：低电量、门窗未关、设备离线、滤芯到期等
 - `automation`：今日自动化触发数、HA / 极客版连接状态
 - `draftAdvice[]`：规则引擎的兜底建议，可参考、可改写
-- `music.recent[]`：最近 50 首听歌记录（含艺术家、曲名、专辑、播放时间）
-- `music.pick`：Last.fm 规则推荐的一首歌，带推荐理由，可作为 AI 推荐的基础
+- `music.candidates[]`：B 站音乐排行榜前 10 首（含 bvid、曲名、UP 主、播放量）
+- `music.pick`：今日推荐的一首歌，来源为 B 站排行榜（按日期固定）或本地音乐库随机
 
 ### 2. AI 分析
 
@@ -49,7 +49,7 @@ node scripts/collect.mjs --base http://<auto-board地址>:3423 --token <TV_TOKEN
 2. **设备异常**：`devices.alerts` 里 high 级别必须进入建议。
 3. **环境**：PM2.5 > 75 建议关窗开净化器；CO₂ > 1200 建议通风；湿度 < 35 建议加湿；室温 ≥ 28 且空调关闭可建议提前开空调。
 4. **取舍**：最多 3 个 focus、6 条 advice。电视是远看的，每句话都要短。
-5. **音乐**：结合 `music.recent` 和 `music.pick` 推荐一首今天适合听的歌。可以沿用规则推荐，也可以换成最近听歌风格里更合适的一首；不要推荐 `recent` 里最近已经听过的曲目。
+5. **音乐**：从 `music.candidates` 里挑一首今天适合听的歌，可以沿用 `music.pick`，也可以换一首更合适的；只填曲名和 UP 主，不要编造 bvid。
 
 如果用户环境里还有未接入 HA 的小米设备，可以在 AI 侧用米家 MCP 补充读取，但必须把来源写进 `deviceNotes`，不能混进 HA 数据。
 
@@ -82,7 +82,7 @@ node scripts/collect.mjs --base http://<auto-board地址>:3423 --token <TV_TOKEN
 | `advice.level` | `high` / `mid` / `low` |
 | `advice` | ≤ 6 条 |
 | `deviceNotes` | 可选，≤ 6 条 |
-| `music` | 可选，`{ artist, title, reason }`；不填则使用 Last.fm 规则推荐 |
+| `music` | 可选，`{ artist, title, reason }`；不填则使用 B 站排行榜每日推荐 |
 
 ### 4. 回写并确认
 

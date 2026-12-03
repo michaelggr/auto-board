@@ -1,6 +1,6 @@
 import { requireTvAuth } from '@/lib/auth';
 import { signAudioUrl } from '@/lib/audioProxy';
-import { findBiliTrack } from '@/lib/bilibili';
+import { findBiliTrack, resolveBiliAudio } from '@/lib/bilibili';
 import { resolveMusicPick } from '@/lib/board';
 import { getConfig } from '@/lib/config';
 import { getDb } from '@/lib/db';
@@ -37,16 +37,18 @@ export async function POST(req: Request) {
   const errors: string[] = [];
   let extra: Record<string, unknown> = {};
 
-  // 1) B 站：搜视频 → 解析 dash 音频 → 走带签名的本地代理（上游要 Referer）
+  // 1) B 站：排行榜条目自带 bvid 直接解析；AI 推荐则按歌名搜索
   if (getConfig().bilibiliEnabled) {
     try {
-      const track = await findBiliTrack(pick.artist, pick.title);
-      if (track) {
+      const audio = pick.bvid
+        ? await resolveBiliAudio(pick.bvid)
+        : await findBiliTrack(pick.artist, pick.title);
+      if (audio) {
         const base = publicBase(req);
         if (!base) throw new Error('无法确定音箱访问地址，请配置 PUBLIC_BASE_URL');
-        url = `${base}/api/tv/audio?${signAudioUrl(track.audioUrl)}`;
+        url = `${base}/api/tv/audio?${signAudioUrl(audio.audioUrl)}`;
         source = 'bilibili';
-        extra = { bvid: track.bvid, quality: track.quality };
+        extra = { bvid: pick.bvid ?? undefined, quality: audio.quality };
       }
     } catch (e) {
       errors.push(e instanceof Error ? e.message : 'B 站解析失败');

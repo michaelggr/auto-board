@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStatus } from '@/components/Status';
 import {
-  HACard, LastfmCard, MijiaCard, NavidromeCard, PlayCard, TickTickCard, TokenCard,
+  HACard, MijiaCard, NavidromeCard, PlayCard, TickTickCard, TokenCard,
   type SettingsState,
 } from './cards';
 
@@ -52,7 +52,6 @@ export default function SettingsPage() {
         <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' }}>
           <MijiaCard initial={state.mijia} onChanged={load} />
           <TickTickCard initial={state.ticktick} onChanged={load} />
-          <LastfmCard initial={state.lastfm} onChanged={load} />
           <NavidromeCard initial={state.navidrome} onChanged={load} />
           <PlayCard initial={state.play} onChanged={load} />
           <HACard initial={state.ha} onChanged={load} />

@@ -92,8 +92,7 @@ export async function findLocalTrack(artist: string, title: string): Promise<Loc
 }
 
 /** 本地没有推荐曲目时，换同艺术家的其他歌（排除同名曲目） */
-export async function findArtistFallback(artist: string, excludeTitle: string): Promise<LocalTrack | null> {
-  let sub: any;
+export async function findArtistFallback(artist: string, excludeTitle: string): Promise<LocalTrack | null> {  let sub: any;
   try {
     sub = await call('getTopSongs', { artist, count: '10' });
   } catch {
@@ -110,4 +109,11 @@ export async function findArtistFallback(artist: string, excludeTitle: string): 
     streamUrl: buildStreamUrl(hit.id),
     source: 'artist',
   };
+}
+
+/** 音乐库随机取一首（B 站排行榜不可用时的兜底） */
+export async function randomLocalSong(): Promise<LocalSong | null> {
+  const sub = await call('getRandomSongs', { size: '1', type: 'music' });
+  const songs = parseSongs(sub?.randomSongs?.song);
+  return songs[0] ?? null;
 }

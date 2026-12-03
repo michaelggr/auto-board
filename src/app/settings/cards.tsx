@@ -6,7 +6,6 @@ import { useStatus } from '@/components/Status';
 export interface SettingsState {
   mijia: { configured: boolean; authFile: string };
   ticktick: { configured: boolean; clientConfigured: boolean; expiresAt: number | null };
-  lastfm: { configured: boolean; user: string | null };
   navidrome: { configured: boolean; url: string | null; user: string | null };
   play: { speakerEntity: string | null; speakerService: string; publicBaseUrl: string | null };
   auth: { boardTokenCustomized: boolean; tvTokenConfigured: boolean };
@@ -170,59 +169,6 @@ export function TickTickCard({ initial, onChanged }: { initial: SettingsState['t
         {initial.configured && <button className="btn btn-sm" onClick={disconnect}>断开</button>}
       </div>
       {redirectUri && <p className="card-hint">回调地址（需在滴答后台登记）：{redirectUri}</p>}
-      {msg && <p style={okStyle}>{msg}</p>}
-      {err && <p style={errStyle}>{err}</p>}
-    </Card>
-  );
-}
-
-/** Last.fm：无法自动发 key，跳转创建页后粘贴 */
-export function LastfmCard({ initial, onChanged }: { initial: SettingsState['lastfm']; onChanged: Changed }) {
-  const { api } = useStatus();
-  const [apiKey, setApiKey] = useState('');
-  const [user, setUser] = useState(initial.user ?? '');
-  const [msg, setMsg] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const test = async () => {
-    setBusy(true); setErr(''); setMsg('');
-    try {
-      const res = await api('/api/settings/lastfm/test', { method: 'POST', body: JSON.stringify({ apiKey, user }) });
-      const data = await res.json();
-      if (!res.ok) { setErr(data.error ?? '测试失败'); return; }
-      setMsg(`连接成功：${data.user}，累计播放 ${data.playcount} 次`);
-    } finally { setBusy(false); }
-  };
-
-  const persist = async () => {
-    setBusy(true); setErr(''); setMsg('');
-    try {
-      const r = await save(api, { lastfm: { apiKey: apiKey || undefined, user } });
-      if (!r.ok) { setErr(r.error ?? '保存失败'); return; }
-      setMsg('已保存');
-      await onChanged();
-    } finally { setBusy(false); }
-  };
-
-  return (
-    <Card title="Last.fm" hint={initial.configured ? `已配置：${initial.user ?? ''}` : '未配置'}>
-      <p className="card-hint">API Key 需要到 Last.fm 免费创建一次，回来粘贴即可。</p>
-      <div style={rowStyle}>
-        <a className="btn btn-sm" href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer">
-          去获取 API Key
-        </a>
-      </div>
-      <Field label={`API Key${initial.configured ? '（已保存，留空沿用）' : ''}`}>
-        <input className="input" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="api_key" />
-      </Field>
-      <Field label="用户名">
-        <input className="input" value={user} onChange={(e) => setUser(e.target.value)} placeholder="last.fm 用户名" />
-      </Field>
-      <div style={rowStyle}>
-        <button className="btn" onClick={test} disabled={busy}>测试连接</button>
-        <button className="btn btn-primary" onClick={persist} disabled={busy}>保存</button>
-      </div>
       {msg && <p style={okStyle}>{msg}</p>}
       {err && <p style={errStyle}>{err}</p>}
     </Card>

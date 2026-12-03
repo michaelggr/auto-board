@@ -7,8 +7,8 @@ import { fetchHaStates } from '@/lib/haStates';
 import type { TaskBuckets } from '@/lib/taskView';
 import { bucketTasks } from '@/lib/taskView';
 import { fetchTickTick } from '@/lib/ticktick';
-import type { MusicData, MusicPick } from '@/lib/lastfm';
-import { fetchMusic } from '@/lib/lastfm';
+import type { MusicData, MusicPick } from '@/lib/music';
+import { fetchDailyMusic } from '@/lib/music';
 import { getConfig } from '@/lib/config';
 import { localDateKey } from '@/lib/time';
 import { getGeekSession } from '@/collector/geek/session';
@@ -157,7 +157,7 @@ function automationSummary(db: DB, now: number): BoardData['automation'] {
 
 /** 汇总一次电视看板所需的全部数据；单源失败不影响整块看板 */
 export async function getBoardData(db: DB, now = Date.now()): Promise<BoardData> {
-  const [tick, ha, music] = await Promise.all([fetchTickTick(), fetchHaStates(), fetchMusic()]);
+  const [tick, ha, music] = await Promise.all([fetchTickTick(), fetchHaStates(), fetchDailyMusic(now)]);
   const tasks = bucketTasks(tick.tasks, tick.projects, now);
   const devices = snapshotDevices(ha.states, now);
   const automation = automationSummary(db, now);
@@ -185,14 +185,14 @@ export async function getBoardData(db: DB, now = Date.now()): Promise<BoardData>
   };
 }
 
-/** 解析今天该播的那首：AI 推荐优先，其次 Last.fm 规则推荐 */
+/** 解析今天该播的那首：AI 推荐优先，其次 B 站排行榜 / 本地库随机 */
 export async function resolveMusicPick(
   db: DB,
   now = Date.now(),
-): Promise<{ artist: string; title: string; reason?: string; image?: string } | null> {
+): Promise<{ artist: string; title: string; reason?: string; image?: string; bvid?: string } | null> {
   const ai = readAiAnalysis(db, localDateKey(now));
   if (ai?.music) return { artist: ai.music.artist, title: ai.music.title, reason: ai.music.reason };
-  const music = await fetchMusic();
+  const music = await fetchDailyMusic(now);
   return music.pick;
 }
 
@@ -226,7 +226,7 @@ export interface TvContext {
 const CONTEXT_TASK_LIMIT = 50;
 
 export async function getTvContext(db: DB, now = Date.now()): Promise<TvContext> {
-  const [tick, ha, music] = await Promise.all([fetchTickTick(), fetchHaStates(), fetchMusic()]);
+  const [tick, ha, music] = await Promise.all([fetchTickTick(), fetchHaStates(), fetchDailyMusic(now)]);
   const projectName = new Map(tick.projects.map((p) => [p.id, p.name] as const));
   const items = tick.tasks
     .filter((t) => t.status !== 2)

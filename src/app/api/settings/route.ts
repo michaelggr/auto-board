@@ -19,10 +19,6 @@ export async function GET(req: Request) {
   return Response.json({
     mijia: { configured: mijiaConfigured, authFile: cfg.mijiaAuthFile },
     ticktick: getTickTickStatus(),
-    lastfm: {
-      configured: Boolean(cfg.lastfmApiKey && cfg.lastfmUser),
-      user: cfg.lastfmUser ?? null,
-    },
     navidrome: {
       configured: Boolean(cfg.navidromeUrl && cfg.navidromeUser && cfg.navidromePassword),
       url: cfg.navidromeUrl ?? null,
@@ -46,7 +42,6 @@ export async function GET(req: Request) {
 }
 
 interface SettingsBody {
-  lastfm?: { apiKey?: string | null; user?: string | null };
   navidrome?: { url?: string | null; user?: string | null; password?: string | null };
   play?: { speakerEntity?: string | null; speakerService?: string | null; publicBaseUrl?: string | null };
   boardToken?: string | null;
@@ -76,10 +71,6 @@ export async function PUT(req: Request) {
   catch { return Response.json({ error: '请求体不是合法 JSON' }, { status: 400 }); }
 
   const patch: Record<string, string | null> = {};
-  if (body.lastfm) {
-    putField(patch, 'lastfm:api_key', body.lastfm.apiKey);
-    putField(patch, 'lastfm:user', body.lastfm.user);
-  }
   if (body.navidrome) {
     putField(patch, 'navidrome:url', body.navidrome.url);
     putField(patch, 'navidrome:user', body.navidrome.user);
