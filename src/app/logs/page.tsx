@@ -71,7 +71,9 @@ export default function LogsPage() {
   useEffect(() => {
     load(Date.now(), false);
     const t = setInterval(() => load(Date.now(), false), 10_000);   // 10s 拉新事件
-    return () => clearInterval(t);
+    const onSync = () => load(Date.now(), false);                    // 输码成功后立即刷新双泳道
+    window.addEventListener('ab:sync', onSync);
+    return () => { clearInterval(t); window.removeEventListener('ab:sync', onSync); };
   }, [load]);
 
   /** 加载更早：以当前列表最旧时间戳为 since，避免 load 依赖列表状态 */

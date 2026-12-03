@@ -35,7 +35,9 @@ export default function AutomationsPage() {
   useEffect(() => {
     load();
     const t = setInterval(load, 30_000);
-    return () => clearInterval(t);
+    const onSync = () => load();                            // 极客版连接成功后立即刷新
+    window.addEventListener('ab:sync', onSync);
+    return () => { clearInterval(t); window.removeEventListener('ab:sync', onSync); };
   }, [load]);
 
   /** 启停：409 → confirm 展示对侧并带 confirmPair 重发；其余错误显示行内消息 */

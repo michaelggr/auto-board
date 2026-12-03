@@ -29,7 +29,9 @@ export default function OverviewPage() {
   useEffect(() => {
     load();
     const t = setInterval(load, 30_000);                    // 30s 自动刷新
-    return () => clearInterval(t);
+    const onSync = () => load();                            // 输码成功后立即刷新，不等下一轮
+    window.addEventListener('ab:sync', onSync);
+    return () => { clearInterval(t); window.removeEventListener('ab:sync', onSync); };
   }, [load]);
 
   return (

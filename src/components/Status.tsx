@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -146,28 +146,79 @@ export function StatusBanner() {
   );
 }
 
-/** 输码对话框：POST /api/gateway/connect（登录码严格一次性，见速查） */
+/** 输码对话框：POST /api/gateway/connect（登录码严格一次性，见速查）
+ *  连接后网关要拉清单/补日志，界面会空一段时间：这里分阶段展示进度动画，
+ *  会话真正 connected 后再通知各页立即刷新数据。 */
 function GatewayConnectForm({ onDone }: { onDone: () => void }) {
   const { api } = useStatus();
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState('');
+  const [stage, setStage] = useState<'idle' | 'sending' | 'syncing' | 'ok' | 'error'>('idle');
+  const [secs, setSecs] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // 组件卸载（如手动收起黄条）时清掉轮询，避免后台残留定时器
+  useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); }, []);
+
   const submit = async () => {
+    if (stage === 'sending' || stage === 'syncing' || !code) return;
+    setStage('sending'); setMsg(''); setSecs(0);
     const res = await api('/api/gateway/connect', { method: 'POST', body: JSON.stringify({ code }) });
-    if (res.ok) onDone();
-    else setMsg((await res.json()).error ?? '连接失败');
+    if (!res.ok) {
+      setStage('error');
+      setMsg((await res.json().catch(() => ({}))).error ?? '连接失败');
+      return;
+    }
+    // 登录码已被接受：轮询健康状态，直到极客版会话真正连上（最多 120s）
+    setStage('syncing');
+    const started = Date.now();
+    timerRef.current = setInterval(async () => {
+      setSecs(Math.round((Date.now() - started) / 1000));
+      try {
+        const h = await (await fetch('/api/health')).json();
+        if (h.geek?.status === 'connected') {
+          if (timerRef.current) clearInterval(timerRef.current);
+          setStage('ok');
+          window.dispatchEvent(new Event('ab:sync'));       // 通知各页立即重新拉数据
+          setTimeout(onDone, 1500);                         // 留出“已连接”提示时间再收起
+        } else if (Date.now() - started > 120_000) {
+          if (timerRef.current) clearInterval(timerRef.current);
+          setStage('error');
+          setMsg('会话建立超时，请稍后重试或查看容器日志');
+        }
+      } catch { /* 网络抖动继续轮询 */ }
+    }, 1500);
   };
+
+  const busy = stage === 'sending' || stage === 'syncing';
   return (
-    <p className="row">
-      <input
-        className="input"
-        value={code}
-        onChange={(e) => setCode(e.target.value)}
-        placeholder="网关 6 位登录码"
-        inputMode="numeric"
-        maxLength={6}
-      />
-      <button className="btn btn-sm" onClick={submit}>连接</button>
-      {msg && <span className="err"> {msg}</span>}
-    </p>
+    <div className="sync-box">
+      <div className="row">
+        <input
+          className="input"
+          value={code}
+          disabled={busy}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="网关 6 位登录码"
+          inputMode="numeric"
+          maxLength={6}
+          onKeyDown={(e) => e.key === 'Enter' && submit()}
+        />
+        <button className="btn btn-sm" onClick={submit} disabled={busy || !code}>
+          {busy ? '连接中…' : '连接'}
+        </button>
+      </div>
+      {stage === 'sending' && (
+        <div className="sync-status"><span className="spinner" />正在提交登录码…</div>
+      )}
+      {stage === 'syncing' && (
+        <div className="sync-status">
+          <span className="spinner" />
+          登录成功，正在建立会话并同步清单 / 日志… {secs}s
+        </div>
+      )}
+      {stage === 'ok' && <div className="sync-status ok">✓ 已连接，正在刷新数据…</div>}
+      {stage === 'error' && <div className="sync-status err">✕ {msg}</div>}
+    </div>
   );
 }

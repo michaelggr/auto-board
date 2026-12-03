@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useStatus } from '@/components/Status';
 import type { Insights } from '@/lib/queries';
 
@@ -34,9 +34,17 @@ function DataCard({
 export default function StatsPage() {
   const { api, health } = useStatus();
   const [ins, setIns] = useState<Insights | null>(null);
-  useEffect(() => {
-    (async () => { const r = await api('/api/insights'); if (r.ok) setIns(await r.json()); })();
+  const load = useCallback(async () => {
+    const r = await api('/api/insights');
+    if (r.ok) setIns(await r.json());
   }, [api]);
+
+  useEffect(() => {
+    load();
+    const onSync = () => load();                            // 极客版连接成功后立即刷新洞察
+    window.addEventListener('ab:sync', onSync);
+    return () => window.removeEventListener('ab:sync', onSync);
+  }, [load]);
   if (!ins) return <div className="page"><p className="muted">加载中…</p></div>;
 
   // 断线时统计来自陈旧数据，卡片上明确标注
