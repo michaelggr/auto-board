@@ -15,8 +15,11 @@ services:
       # Home Assistant
       HA_URL: ${HA_URL:-http://<HA内网IP>:8123}
       HA_TOKEN: ${HA_TOKEN:-<HA长期访问令牌>}
-      # 米家极客版中枢网关
-      GATEWAY_URL: ${GATEWAY_URL:-http://<网关内网IP>}
+      # 米家极客版中枢网关（GATEWAY_URL 留空则由云端自动发现）
+      GATEWAY_URL: ${GATEWAY_URL:-}
+      # 云端扫码授权文件：存在后无需再手动输登录码
+      MIJIA_AUTH_FILE: ${MIJIA_AUTH_FILE:-/app/data/mijia-auth.json}
+      MIJIA_GATEWAY_DID: ${MIJIA_GATEWAY_DID:-1184711570}
       # 数据库路径（挂载卷内）
       DB_PATH: ${DB_PATH:-/app/data/auto-board.db}
       # 看板访问令牌（不设则每次启动随机生成并打印到容器日志）

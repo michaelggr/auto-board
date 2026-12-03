@@ -35,9 +35,10 @@ export class GeekSession {
     this.onEventOnce.push(fn);
   }
 
-  /** 输码建连（唯一人工干预点）。失败保留错误信息供前端展示。 */
-  async connect(code: string): Promise<void> {
+  /** 输码建连（唯一人工干预点；url 可覆盖构造时的地址，用于云端自动发现网关）。失败保留错误信息供前端展示。 */
+  async connect(code: string, url?: string): Promise<void> {
     this.status = 'connecting';
+    if (url) this.url = url;          // 记录云端下发的地址，后续重连默认复用
     const c = this.makeClient();
     try {
       await c.connect(this.url);
