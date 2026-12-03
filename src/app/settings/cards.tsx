@@ -283,7 +283,7 @@ export function HACard({ initial, onChanged }: { initial: SettingsState['ha']; o
       : { url: null, token: null };
     const r = await save(api, { ha });
     if (!r.ok) { setErr(r.error ?? '保存失败'); return; }
-    setMsg('已保存，重启应用后生效');
+    setMsg('已保存，采集器会自动用新配置重连');
     await onChanged();
   };
 

@@ -32,15 +32,19 @@ export function startCollector(db: DB): void {
   const queue = new SerialQueue();
   const log = (job: string, err: unknown) => console.error(`[collector] ${job} 失败:`, err);
 
-  // ---- HA 半边（未配 HA_URL 则整半边跳过，实现两侧独立降级）----
-  if (cfg.haUrl && cfg.haToken) {
-    registerOnce('__ab_ha', () => {
-      startHaWs(db);
-      // wsCall 依赖 WS 连接：清单/房间同步走独立短连 WS（每次开、查完关）
-      setInterval(() => queue.run(() => withHaWs((call) => syncHaList(db, call))).catch((e) => log('ha_sync', e)), 300_000);
-      queue.run(() => logbookBackfill(db)).catch((e) => log('ha_backfill', e));   // 首启回溯
-    });
-  }
+  // ---- HA 半边：无条件注册，每次执行时实时读配置，设置页保存后自动生效 ----
+  registerOnce('__ab_ha', () => {
+    startHaWs(db);
+    // wsCall 依赖 WS 连接：清单/房间同步走独立短连 WS（每次开、查完关）
+    setInterval(() => {
+      if (!haConfigured()) return;   // 未配置：静默跳过，避免每轮刷错误日志
+      queue.run(() => withHaWs((call) => syncHaList(db, call))).catch((e) => log('ha_sync', e));
+    }, 300_000);
+    // 首启回溯延后 5 秒，给数据库注入与设置页配置留出读取时机
+    setTimeout(() => {
+      if (haConfigured()) queue.run(() => logbookBackfill(db)).catch((e) => log('ha_backfill', e));
+    }, 5_000);
+  });
 
   // ---- 极客版半边：无条件注册，会话连接成功后自动开始采集（设置页保存后无需重启）----
   const session = getGeekSession((e) => console.log(`[collector] 极客版会话 ${e}`));
@@ -68,12 +72,19 @@ export function startCollector(db: DB): void {
   });
 }
 
+/** HA 是否已配置：实时读取，兼容设置页保存后无需重启 */
+function haConfigured(): boolean {
+  const cfg = getConfig();
+  return Boolean(cfg.haUrl && cfg.haToken);
+}
+
 /** HA 短连 WS：auth → 逐条调用 → close（清单/房间同步用，不复用主订阅连接） */
 async function withHaWs(fn: <T>(call: <T>(type: string, extra?: object) => Promise<T>) => Promise<void>): Promise<void> {
   const WebSocket = (await import('ws')).default;
   const { haUrl, haToken } = getConfig();
+  if (!haUrl || !haToken) return;   // 未配置：直接跳过，避免无意义重连
   return new Promise<void>((resolve, reject) => {
-    const ws = new WebSocket(`${haUrl!.replace(/^http/, 'ws')}/api/websocket`);
+    const ws = new WebSocket(`${haUrl.replace(/^http/, 'ws')}/api/websocket`);
     const pending = new Map<number, (v: any) => void>();
     let id = 0, ready = false;
     const call = <T,>(type: string, extra?: object): Promise<T> =>

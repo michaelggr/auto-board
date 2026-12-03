@@ -4,12 +4,18 @@ import { getConfig } from '@/lib/config';
 import { insertEvents, markGap, type NewEvent } from '@/ingest/events';
 import crypto from 'crypto';
 
-const { haUrl, haToken } = getConfig();
+/** 每次调用都读运行时配置：设置页保存后无需重启即可生效（模块加载时数据库尚未注入） */
+function readHaConn(): { url: string; token: string } {
+  const { haUrl, haToken } = getConfig();
+  if (!haUrl || !haToken) throw new Error('HA 地址或令牌未配置');
+  return { url: haUrl, token: haToken };
+}
 
 async function haFetch(path: string, init?: RequestInit): Promise<any> {
-  const r = await fetch(`${haUrl}${path}`, {
+  const { url, token } = readHaConn();
+  const r = await fetch(`${url}${path}`, {
     ...init,
-    headers: { Authorization: `Bearer ${haToken}`, 'Content-Type': 'application/json', ...init?.headers },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...init?.headers },
   });
   if (!r.ok) throw new Error(`HA ${path} → ${r.status}`);
   return r.json();
@@ -107,10 +113,18 @@ export function startHaWs(db: DB, onEvent?: (inserted: number) => void): { stop(
 
   const connect = () => {
     if (!alive) return;
-    ws = new WebSocket(`${haUrl!.replace(/^http/, 'ws')}/api/websocket`);
+    let conn: { url: string; token: string };
+    try {
+      conn = readHaConn();
+    } catch {
+      // 尚未配置：30 秒后再试，设置页保存后即可自动连上
+      setTimeout(connect, 30_000);
+      return;
+    }
+    ws = new WebSocket(`${conn.url.replace(/^http/, 'ws')}/api/websocket`);
     ws.on('message', async (data) => {
       const msg = JSON.parse(data.toString());
-      if (msg.type === 'auth_required') { ws!.send(JSON.stringify({ type: 'auth', access_token: haToken })); return; }
+      if (msg.type === 'auth_required') { ws!.send(JSON.stringify({ type: 'auth', access_token: conn.token })); return; }
       if (msg.type === 'auth_ok') {
         connected = true; backoff = 1_000;
         ws!.send(JSON.stringify({ id: ++msgId, type: 'subscribe_events', event_type: 'automation_triggered' }));
