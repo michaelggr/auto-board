@@ -318,6 +318,25 @@ export function LlmCard({ initial, onChanged }: { initial: SettingsState['llm'];
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
+
+  // 保存前先验证一次：地址/Key/模型是否真的能通
+  const test = async () => {
+    setTesting(true); setErr(''); setMsg('');
+    try {
+      const res = await api('/api/settings/llm/test', {
+        method: 'POST',
+        body: JSON.stringify({
+          baseUrl: baseUrl.trim() || undefined,
+          apiKey: apiKey.trim() || undefined,   // 留空则用已保存的 Key
+          model: model.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(data?.error ?? `连接失败（${res.status}）`); return; }
+      setMsg(`连接正常：${data.model ?? model}，耗时 ${data.latencyMs ?? '?'} ms`);
+    } finally { setTesting(false); }
+  };
 
   const persist = async () => {
     setBusy(true); setErr(''); setMsg('');
@@ -356,7 +375,10 @@ export function LlmCard({ initial, onChanged }: { initial: SettingsState['llm'];
         <input className="input" value={model} onChange={(e) => setModel(e.target.value)} placeholder="deepseek-chat" />
       </Field>
       <div style={rowStyle}>
-        <button className="btn btn-primary" onClick={persist} disabled={busy}>{busy ? '保存中…' : '保存'}</button>
+        <button className="btn" onClick={test} disabled={testing || busy}>
+          {testing ? '测试中…' : '测试连接'}
+        </button>
+        <button className="btn btn-primary" onClick={persist} disabled={busy || testing}>{busy ? '保存中…' : '保存'}</button>
       </div>
       {msg && <p style={okStyle}>{msg}</p>}
       {err && <p style={errStyle}>{err}</p>}
