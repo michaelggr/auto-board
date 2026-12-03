@@ -105,7 +105,7 @@ function AlertPanel({ data }: { data: BoardData }) {
   );
 }
 
-/** 今日一听：优先 AI 推荐，其次 Last.fm 规则推荐；配置了音箱后可一键推 30 秒试听 */
+/** 今日一听：优先 AI 推荐，其次 B 站排行榜每日推荐；配置了音箱后可一键播放 */
 function MusicCard({
   music,
   playable,
@@ -267,7 +267,7 @@ export default function TvPage() {
   const summary =
     data.ai?.summary ??
     (tasks.ok ? '任务与设备数据已更新，按下面的建议开始今天。' : `任务数据不可用：${tasks.error ?? '未知原因'}`);
-  // AI 可覆盖 Last.fm 规则推荐；AI 推荐没有封面，页面会自动退回渐变唱片
+  // AI 可覆盖 B 站排行榜的每日推荐；AI 推荐没有封面，页面会自动退回渐变唱片
   const music = data.ai?.music
     ? { artist: data.ai.music.artist, title: data.ai.music.title, reason: data.ai.music.reason }
     : data.music.pick;

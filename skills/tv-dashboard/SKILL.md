@@ -96,7 +96,7 @@ node scripts/apply.mjs --base http://<auto-board地址>:3423 --token <TV_TOKEN> 
 
 配置 `TV_SPEAKER_ENTITY` 后，电视上点「播放试听」会依次：
 
-1. 取当天推荐（AI 优先，其次 Last.fm 规则推荐）
+1. 取当天推荐（AI 优先，其次 B 站排行榜每日推荐）
 2. **B 站优先**：搜索视频 → 选音质最好的版本 → 解析最高码率 dash 音频 → 经 auto-board 代理转发（补上 B 站要求的 Referer）
 3. B 站搜不到时回退 Navidrome 本地库，先找原曲，再换同艺术家
 4. 最后回退 iTunes 30 秒试听
