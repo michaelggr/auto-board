@@ -37,6 +37,11 @@ export async function GET(req: Request) {
       boardTokenCustomized: Boolean(getSetting('auth:board_token')),
       tvTokenConfigured: Boolean(cfg.tvToken),
     },
+    ha: {
+      // direct=true 表示已改用显式地址+长期令牌直连；否则走 Supervisor 注入
+      direct: Boolean(getSetting('ha:url') && getSetting('ha:token')),
+      url: getSetting('ha:url') ?? null,
+    },
   });
 }
 
@@ -46,6 +51,7 @@ interface SettingsBody {
   play?: { speakerEntity?: string | null; speakerService?: string | null; publicBaseUrl?: string | null };
   boardToken?: string | null;
   tvToken?: string | null;
+  ha?: { url?: string | null; token?: string | null };
 }
 
 /**
@@ -85,6 +91,10 @@ export async function PUT(req: Request) {
     putField(patch, 'play:public_base_url', body.play.publicBaseUrl);
   }
   if (body.tvToken !== undefined) putField(patch, 'auth:tv_token', body.tvToken);
+  if (body.ha) {
+    putField(patch, 'ha:url', body.ha.url);
+    putField(patch, 'ha:token', body.ha.token);
+  }
 
   // 主看板令牌：仅当传入非空字符串时轮转，避免误清空导致锁死
   const nextBoardToken = field(body.boardToken);

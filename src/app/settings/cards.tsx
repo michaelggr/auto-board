@@ -10,6 +10,7 @@ export interface SettingsState {
   navidrome: { configured: boolean; url: string | null; user: string | null };
   play: { speakerEntity: string | null; speakerService: string; publicBaseUrl: string | null };
   auth: { boardTokenCustomized: boolean; tvTokenConfigured: boolean };
+  ha: { direct: boolean; url: string | null };
 }
 
 type Api = ReturnType<typeof useStatus>['api'];
@@ -310,6 +311,46 @@ export function PlayCard({ initial, onChanged }: { initial: SettingsState['play'
       </Field>
       <Field label="应用对外地址（电视经 HA 面板打开时必填）">
         <input className="input" value={publicBaseUrl} onChange={(e) => setPublicBaseUrl(e.target.value)} placeholder="http://192.168.0.14:3423" />
+      </Field>
+      <div style={rowStyle}>
+        <button className="btn btn-primary" onClick={persist}>保存</button>
+      </div>
+      {msg && <p style={okStyle}>{msg}</p>}
+      {err && <p style={errStyle}>{err}</p>}
+    </Card>
+  );
+}
+
+/** Home Assistant 直连：默认走 Supervisor 注入，仅 401 时才需要手填 */
+export function HACard({ initial, onChanged }: { initial: SettingsState['ha']; onChanged: Changed }) {
+  const { api } = useStatus();
+  const [url, setUrl] = useState(initial.url ?? '');
+  const [token, setToken] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const persist = async () => {
+    setErr(''); setMsg('');
+    // 地址留空 = 恢复 Supervisor：同时清掉直连令牌，避免只清一半导致 HA 半边停采
+    const ha = url.trim()
+      ? { url, token: token || undefined }
+      : { url: null, token: null };
+    const r = await save(api, { ha });
+    if (!r.ok) { setErr(r.error ?? '保存失败'); return; }
+    setMsg('已保存，重启应用后生效');
+    await onChanged();
+  };
+
+  return (
+    <Card title="Home Assistant" hint={initial.direct ? '直连模式' : 'Supervisor 自动连接'}>
+      <p className="card-hint">
+        默认由 Supervisor 自动注入地址和令牌，不需要填写。仅当容器日志出现 HA 401 时，才改填下面的直连地址和长期访问令牌。
+      </p>
+      <Field label="HA 地址（留空 = 回到 Supervisor）">
+        <input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://192.168.0.10:8123" />
+      </Field>
+      <Field label={`长期访问令牌${initial.direct ? '（已保存，留空沿用）' : ''}`}>
+        <input className="input" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="eyJhbGciOi..." />
       </Field>
       <div style={rowStyle}>
         <button className="btn btn-primary" onClick={persist}>保存</button>

@@ -29,6 +29,8 @@ afterEach(() => {
   delete process.env.LASTFM_USER;
   delete process.env.LASTFM_API_KEY;
   delete process.env.TICKTICK_TOKEN;
+  delete process.env.HA_URL;
+  delete process.env.HA_TOKEN;
 });
 
 describe('runtimeSettings（运行时配置）', () => {
@@ -60,6 +62,17 @@ describe('runtimeSettings（运行时配置）', () => {
     process.env.TICKTICK_TOKEN = 'env-token';
     saveSettings(db, { 'ticktick:access_token': 'kv-token' });
     expect(getConfig().ticktickToken).toBe('kv-token');
+  });
+
+  it('HA 直连：运行时地址与令牌覆盖 Supervisor 注入', () => {
+    process.env.HA_URL = 'http://supervisor/core';
+    process.env.HA_TOKEN = 'sup-token';
+    saveSettings(db, { 'ha:url': 'http://ha:8123', 'ha:token': 'long-lived' });
+    expect(getConfig().haUrl).toBe('http://ha:8123');
+    expect(getConfig().haToken).toBe('long-lived');
+    // 清除后回退 Supervisor
+    saveSettings(db, { 'ha:url': null, 'ha:token': null });
+    expect(getConfig().haUrl).toBe('http://supervisor/core');
   });
 });
 
