@@ -1,0 +1,342 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import type { BoardData } from '@/lib/board';
+import type { TaskItem } from '@/lib/taskView';
+import './tv.css';
+
+const TV_TOKEN_KEY = 'tv_token';
+
+function readToken(): string | null {
+  const fromUrl = new URLSearchParams(window.location.search).get('token');
+  if (fromUrl) {
+    localStorage.setItem(TV_TOKEN_KEY, fromUrl);
+    return fromUrl;
+  }
+  return localStorage.getItem(TV_TOKEN_KEY);
+}
+
+/** 任务分组：逾期用红色、今天用高亮；每组限量，避免电视一屏塞不下 */
+function TaskGroup({ title, tone, items, limit = 4 }: { title: string; tone: string; items: TaskItem[]; limit?: number }) {
+  if (items.length === 0) return null;
+  return (
+    <div className={`tv-task-group tone-${tone}`}>
+      <h3>{title}</h3>
+      <ul>
+        {items.slice(0, limit).map((t) => (
+          <li key={t.id} className={`tv-task p${t.priority}`}>
+            <i className="tv-task-dot" />
+            <div>
+              <p className="tv-task-title">{t.title}</p>
+              <p className="tv-task-meta">
+                {t.projectName} · {t.dueLabel}
+                {t.progress ? ` · ${t.progress.done}/${t.progress.total}` : ''}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** 环境读数：温度/湿度/PM2.5/CO₂，按健康程度着色 */
+function EnvPanel({ data }: { data: BoardData }) {
+  if (data.devices.environment.length === 0) return null;
+  return (
+    <section className="tv-block">
+      <h2>室内环境</h2>
+      <div className="tv-env-grid">
+        {data.devices.environment.map((e) => (
+          <div key={e.entityId} className={`tv-env lvl-${e.level}`}>
+            <span>{e.kind}</span>
+            <b>
+              {e.value}
+              <i>{e.unit}</i>
+            </b>
+            <small>{e.name}</small>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function DevicePanel({ data }: { data: BoardData }) {
+  return (
+    <section className="tv-block">
+      <h2>家电状态</h2>
+      {data.devices.appliances.length === 0 && <p className="tv-empty">暂无家电状态</p>}
+      <ul className="tv-dev-list">
+        {data.devices.appliances.map((a) => (
+          <li key={a.entityId}>
+            <i className={a.on ? 'on' : 'off'} />
+            <span>{a.name}</span>
+            <em>{a.detail ?? a.label}</em>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 告警区：AI 设备备注优先，其次规则告警 */
+function AlertPanel({ data }: { data: BoardData }) {
+  const aiNotes = data.ai?.deviceNotes ?? [];
+  return (
+    <section className="tv-block">
+      <h2>需要注意</h2>
+      {data.devices.alerts.length === 0 && aiNotes.length === 0 && (
+        <p className="tv-empty ok">设备状态正常</p>
+      )}
+      <ul className="tv-alerts">
+        {data.devices.alerts.slice(0, 4).map((a, i) => (
+          <li key={`${a.entityId ?? ''}-${i}`} className={`lvl-${a.severity}`}>
+            <b>{a.title}</b>
+            {a.detail && <span>{a.detail}</span>}
+          </li>
+        ))}
+        {aiNotes.map((n) => (
+          <li key={n} className="lvl-mid">
+            <b>{n}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 今日一听：优先 AI 推荐，其次 Last.fm 规则推荐；配置了音箱后可一键推 30 秒试听 */
+function MusicCard({
+  music,
+  playable,
+  token,
+}: {
+  music: { artist: string; title: string; reason?: string; image?: string } | null;
+  playable: boolean;
+  token: string | null;
+}) {
+  const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'err'>('idle');
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState('');
+
+  const play = async () => {
+    if (state === 'busy') return;
+    setState('busy');
+    setError('');
+    setSent('');
+    try {
+      const res = await fetch('/api/tv/play', {
+        method: 'POST',
+        headers: token ? { 'x-tv-token': token } : {},
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const sourceLabel =
+          data.source === 'bilibili' ? 'B 站'
+            : data.source === 'local' ? '本地库'
+              : data.source === 'artist' ? '同艺术家'
+                : '30 秒试听';
+        setState('ok');
+        setSent(
+          data.substituted && data.playing
+            ? `已发送（${sourceLabel}）：${data.playing.title}`
+            : `已发送到音箱 · ${sourceLabel}`,
+        );
+        setTimeout(() => setState('idle'), 6000);
+      } else {
+        setState('err');
+        setError(String(data.error ?? '播放失败'));
+        setTimeout(() => setState('idle'), 8000);
+      }
+    } catch {
+      setState('err');
+      setError('网络异常，未发送到音箱');
+      setTimeout(() => setState('idle'), 8000);
+    }
+  };
+
+  if (!music) return null;
+  const label = { idle: '播放试听', busy: '发送中…', ok: '已发送', err: '重试' }[state];
+  const note = state === 'err' ? error : state === 'ok' ? sent : music.reason;
+  return (
+    <section className="tv-music">
+      <div className="tv-music-cover">
+        <i />
+        {music.image && (
+          <img src={music.image} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        )}
+      </div>
+      <div className="tv-music-info">
+        <span className="tv-music-tag">今日一听</span>
+        <b>{music.title}</b>
+        <span className="tv-music-artist">{music.artist}</span>
+        {note ? <small className={state === 'err' ? 'err' : state === 'ok' ? 'ok' : ''}>{note}</small> : null}
+      </div>
+      {playable && (
+        <button
+          className={`tv-music-play state-${state}`}
+          onClick={play}
+          disabled={state === 'busy'}
+        >
+          {label}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Footer({ data }: { data: BoardData }) {  const updated = new Date(data.generatedAt).toLocaleTimeString('zh-CN', { hour12: false });
+  return (
+    <footer className="tv-foot">
+      <span>今日自动化触发 <b>{data.automation.todayTotal.toLocaleString()}</b> 次</span>
+      <span className={data.automation.haConnected ? 'ok' : 'bad'}>
+        HA {data.automation.haConnected ? '已连接' : '未连接'}
+      </span>
+      <span className={data.automation.geekStatus === 'connected' ? 'ok' : 'bad'}>
+        极客版 {data.automation.geekStatus === 'connected' ? '已连接' : '未连接'}
+      </span>
+      <span>更新于 {updated}</span>
+      <span className="tv-foot-hint">{data.tv.refreshSec}s 自动刷新</span>
+    </footer>
+  );
+}
+
+export default function TvPage() {
+  const [token, setToken] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [data, setData] = useState<BoardData | null>(null);
+  const [error, setError] = useState('');
+  const [clock, setClock] = useState('');
+
+  useEffect(() => {
+    setToken(readToken());
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    const tick = () => setClock(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const load = useCallback(async () => {
+    const headers: Record<string, string> = token ? { 'x-tv-token': token } : {};
+    try {
+      const res = await fetch('/api/tv', { headers, cache: 'no-store' });
+      if (res.status === 401) {
+        setError('TV_TOKEN 无效，请在地址后加 ?token=你的令牌');
+        return;
+      }
+      if (!res.ok) {
+        setError(`看板数据加载失败（${res.status}）`);
+        return;
+      }
+      setData(await res.json());
+      setError('');
+    } catch {
+      setError('网络异常，稍后自动重试');
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!ready) return;
+    load();
+    const id = setInterval(load, (data?.tv.refreshSec ?? 60) * 1000);
+    return () => clearInterval(id);
+  }, [ready, load, data?.tv.refreshSec]);
+
+  if (!data) {
+    return (
+      <div className="tv-root tv-center">
+        <p className="tv-loading">{error || '正在加载今日看板…'}</p>
+      </div>
+    );
+  }
+
+  const { tasks } = data;
+  const aiAdvice = data.ai?.advice ?? [];
+  const advice = aiAdvice.length > 0 ? aiAdvice : data.advice;
+  const headline =
+    data.ai?.headline ??
+    (tasks.overdue.length > 0
+      ? `先处理 ${tasks.overdue.length} 项逾期任务`
+      : tasks.today.length > 0
+        ? `今天有 ${tasks.today.length} 项任务`
+        : '今天没有待办，安排点自己的事');
+  const summary =
+    data.ai?.summary ??
+    (tasks.ok ? '任务与设备数据已更新，按下面的建议开始今天。' : `任务数据不可用：${tasks.error ?? '未知原因'}`);
+  // AI 可覆盖 Last.fm 规则推荐；AI 推荐没有封面，页面会自动退回渐变唱片
+  const music = data.ai?.music
+    ? { artist: data.ai.music.artist, title: data.ai.music.title, reason: data.ai.music.reason }
+    : data.music.pick;
+
+  return (
+    <div className="tv-root">
+      <header className="tv-head">
+        <div>
+          <p className="tv-greet">{data.greeting}</p>
+          <p className="tv-date">
+            {data.dateLabel} · {data.weekdayLabel}
+          </p>
+        </div>
+        <div className="tv-clock">{clock}</div>
+      </header>
+
+      <main className="tv-grid">
+        <section className="tv-col">
+          <div className="tv-col-head">
+            <h2>今日任务</h2>
+            <span>
+              {tasks.openCount} 项未完成 · 已完成 {tasks.doneToday}
+            </span>
+          </div>
+          {!tasks.ok && <p className="tv-empty bad">{tasks.error}</p>}
+          <TaskGroup title="已逾期" tone="danger" items={tasks.overdue} limit={3} />
+          <TaskGroup title="今天" tone="today" items={tasks.today} limit={5} />
+          <TaskGroup title="接下来" tone="muted" items={tasks.upcoming} limit={2} />
+          {tasks.ok && tasks.overdue.length + tasks.today.length + tasks.upcoming.length === 0 && (
+            <p className="tv-empty ok">今天没有待办任务</p>
+          )}
+        </section>
+
+        <section className="tv-col tv-ai-col">
+          <div className="tv-ai-card">
+            <span className="tv-ai-tag">{data.ai ? 'AI 今日建议' : '规则建议'}</span>
+            <h2>{headline}</h2>
+            <p>{summary}</p>
+            {(data.ai?.focus?.length ?? 0) > 0 && (
+              <ol className="tv-focus">
+                {data.ai!.focus.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ol>
+            )}
+          </div>
+          <ul className="tv-advice">
+            {advice.slice(0, 4).map((a, i) => (
+              <li key={`${a.title}-${i}`} className={`lvl-${a.level}`}>
+                <i />
+                <div>
+                  <b>{a.title}</b>
+                  {a.detail && <span>{a.detail}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <MusicCard music={music} playable={data.tv.playable} token={token} />
+        </section>
+
+        <section className="tv-col">
+          <EnvPanel data={data} />
+          <DevicePanel data={data} />
+          <AlertPanel data={data} />
+        </section>
+      </main>
+
+      <Footer data={data} />
+      {error && <div className="tv-error">{error}</div>}
+    </div>
+  );
+}

@@ -41,3 +41,22 @@ export function requireAuth(req: Request): Response | null {
   }
   return null;
 }
+
+/**
+ * TV 大屏鉴权：与主看板令牌分离。
+ * - 未配置 TV_TOKEN：放行（只读、局域网，由 HOST 绑定内网 IP 兜底）
+ * - 配置后：接受 X-TV-Token 头或 ?token= 查询参数（电视浏览器可直接粘 URL）
+ */
+export function requireTvAuth(req: Request): Response | null {
+  const expected = process.env.TV_TOKEN;
+  if (!expected) return null;
+  const url = new URL(req.url);
+  const got = req.headers.get('x-tv-token') ?? url.searchParams.get('token');
+  if (got !== expected) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  return null;
+}
+
+/** 音频代理签名密钥：优先 TV_TOKEN，其次启动令牌，最后固定值 */
+export function getSigningSecret(): string {
+  return process.env.TV_TOKEN || g.__abToken || process.env.BOARD_TOKEN || 'auto-board';
+}

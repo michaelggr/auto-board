@@ -63,9 +63,12 @@ export const useStatus = () => useContext(Ctx);
 /** 令牌遮罩：未验证/失效时全屏拦截；保存前先用候选 token 试打一个只读接口验证 */
 export function TokenGate({ children }: { children: React.ReactNode }) {
   const { token, setToken } = useStatus();
+  const pathname = usePathname();
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // TV 大屏有自己的 TV_TOKEN 机制（URL 参数），不经过主看板遮罩
+  if (pathname?.startsWith('/tv')) return <>{children}</>;
   if (token) return <>{children}</>;
 
   const save = async () => {
@@ -102,6 +105,8 @@ export function TokenGate({ children }: { children: React.ReactNode }) {
 
 export function Nav() {
   const pathname = usePathname();
+  // 电视大屏全屏展示，不显示导航栏
+  if (pathname?.startsWith('/tv')) return null;
   const links = [['/', '总览'], ['/automations', '自动化'], ['/logs', '日志'], ['/stats', '统计']] as const;
   return (
     <nav className="nav">
@@ -120,7 +125,9 @@ export function Nav() {
 /** 黄条（设计 §6.3/§8）：断线/断档可见性。输码入口内嵌于此。 */
 export function StatusBanner() {
   const { health } = useStatus();
+  const pathname = usePathname();
   const [showCode, setShowCode] = useState(false);
+  if (pathname?.startsWith('/tv')) return null;   // 大屏不显示运维黄条
   if (!health) return null;
   const geekDown = health.geek.status !== 'connected';
   const haDown = !health.ha.connected;

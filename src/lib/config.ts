@@ -9,6 +9,38 @@ export interface Config {
   autoCode: boolean;
   dbPath: string;
   dataDir: string;
+  /** 滴答清单开放 API：国外版 ticktick.com / 国内版 dida365.com */
+  ticktickToken?: string;
+  ticktickBaseUrl: string;
+  /** TV 大屏独立访问令牌：留空则 /tv 与 /api/tv 免鉴权（仅限局域网只读） */
+  tvToken?: string;
+  /** TV 页面自动刷新秒数 */
+  tvRefreshSec: number;
+  /** Last.fm 听歌记录与推荐：两项都配才启用 */
+  lastfmApiKey?: string;
+  lastfmUser?: string;
+  /** Last.fm API 地址，国内可改成自建反代 */
+  lastfmBaseUrl: string;
+  /** 试听播放：HA 里的音箱实体，留空则看板不显示播放按钮 */
+  tvSpeakerEntity?: string;
+  /** HA 播放服务，小爱可用 xiaomi_miot.play_url，其他音箱默认 media_player.play_media */
+  tvSpeakerService: string;
+  /** iTunes 搜索地区（影响试听版权可用性） */
+  itunesCountry: string;
+  /** iTunes 地址，可指向反代 */
+  itunesBaseUrl: string;
+  /** Navidrome（Subsonic 协议）音乐库：三项都配才启用本地播放 */
+  navidromeUrl?: string;
+  navidromeUser?: string;
+  navidromePassword?: string;
+  /** 推给音箱的转码格式（flac 库建议 mp3），留空则原格式直出 */
+  navidromeFormat: string;
+  /** B 站音源：默认启用，BILIBILI_ENABLED=0 关闭 */
+  bilibiliEnabled: boolean;
+  /** 可选：浏览器 cookie，提高搜索成功率 */
+  bilibiliCookie?: string;
+  /** 音箱访问 auto-board 的地址；不配则从请求 Host 推断 */
+  publicBaseUrl?: string;
 }
 
 export function getConfig(): Config {
@@ -23,5 +55,24 @@ export function getConfig(): Config {
     autoCode: process.env.GATEWAY_AUTO_CODE === '1',
     dbPath,
     dataDir: dbPath.slice(0, dbPath.lastIndexOf('/')) || './data',
+    ticktickToken: process.env.TICKTICK_TOKEN || undefined,
+    // 国内滴答清单默认 dida365；TICKTICK_BASE_URL 可覆盖为 https://api.ticktick.com/open/v1
+    ticktickBaseUrl: process.env.TICKTICK_BASE_URL || 'https://api.dida365.com/open/v1',
+    tvToken: process.env.TV_TOKEN || undefined,
+    tvRefreshSec: Math.max(15, parseInt(process.env.TV_REFRESH_SEC || '60', 10) || 60),
+    lastfmApiKey: process.env.LASTFM_API_KEY || undefined,
+    lastfmUser: process.env.LASTFM_USER || undefined,
+    lastfmBaseUrl: process.env.LASTFM_BASE_URL || 'https://ws.audioscrobbler.com/2.0/',
+    tvSpeakerEntity: process.env.TV_SPEAKER_ENTITY || undefined,
+    tvSpeakerService: process.env.TV_SPEAKER_SERVICE || 'media_player.play_media',
+    itunesCountry: process.env.ITUNES_COUNTRY || 'CN',
+    itunesBaseUrl: process.env.ITUNES_BASE_URL || 'https://itunes.apple.com',
+    navidromeUrl: process.env.NAVIDROME_URL || undefined,
+    navidromeUser: process.env.NAVIDROME_USER || undefined,
+    navidromePassword: process.env.NAVIDROME_PASSWORD || undefined,
+    navidromeFormat: process.env.NAVIDROME_FORMAT || 'mp3',
+    bilibiliEnabled: process.env.BILIBILI_ENABLED !== '0',
+    bilibiliCookie: process.env.BILIBILI_COOKIE || undefined,
+    publicBaseUrl: process.env.PUBLIC_BASE_URL || undefined,
   };
 }

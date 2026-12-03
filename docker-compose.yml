@@ -21,6 +21,30 @@ services:
       DB_PATH: ${DB_PATH:-/app/data/auto-board.db}
       # 看板访问令牌（不设则每次启动随机生成并打印到容器日志）
       # BOARD_TOKEN: ${BOARD_TOKEN:-}
+      # 滴答清单开放 API（电视看板任务数据源）
+      TICKTICK_TOKEN: ${TICKTICK_TOKEN:-}
+      TICKTICK_BASE_URL: ${TICKTICK_BASE_URL:-https://api.dida365.com/open/v1}
+      # TV 大屏令牌与刷新间隔（可选）
+      TV_TOKEN: ${TV_TOKEN:-}
+      TV_REFRESH_SEC: ${TV_REFRESH_SEC:-60}
+      # Last.fm 听歌记录与每日推荐（可选）
+      LASTFM_API_KEY: ${LASTFM_API_KEY:-}
+      LASTFM_USER: ${LASTFM_USER:-}
+      LASTFM_BASE_URL: ${LASTFM_BASE_URL:-https://ws.audioscrobbler.com/2.0/}
+      # 试听播放（可选）：HA 音箱实体与播放服务
+      TV_SPEAKER_ENTITY: ${TV_SPEAKER_ENTITY:-}
+      TV_SPEAKER_SERVICE: ${TV_SPEAKER_SERVICE:-media_player.play_media}
+      ITUNES_COUNTRY: ${ITUNES_COUNTRY:-CN}
+      ITUNES_BASE_URL: ${ITUNES_BASE_URL:-https://itunes.apple.com}
+      # Navidrome 本地音乐库（可选）
+      NAVIDROME_URL: ${NAVIDROME_URL:-}
+      NAVIDROME_USER: ${NAVIDROME_USER:-}
+      NAVIDROME_PASSWORD: ${NAVIDROME_PASSWORD:-}
+      NAVIDROME_FORMAT: ${NAVIDROME_FORMAT:-mp3}
+      # B 站音源与代理访问地址
+      BILIBILI_ENABLED: ${BILIBILI_ENABLED:-1}
+      BILIBILI_COOKIE: ${BILIBILI_COOKIE:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     volumes:
       # SQLite + 每日备份（/app/data/backup，保留 7 份滚动）
       - ./data:/app/data
