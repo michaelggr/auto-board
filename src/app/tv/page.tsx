@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BoardData } from '@/lib/board';
 import type { TaskItem } from '@/lib/taskView';
 import './tv.css';
@@ -300,6 +300,41 @@ export default function TvPage() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [triggerAnalyze, load]);
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  // 内容比屏幕高时逐步缩小字号（写入 --tv-scale），保证所有内容都完整显示
+  const fitContent = useCallback(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    // 判断是否还有被裁掉的内容：整页或任一列的内容高度超过可视高度
+    const overflows = () => {
+      if (root.scrollHeight > root.clientHeight + 1) return true;
+      for (const col of root.querySelectorAll<HTMLElement>('.tv-col')) {
+        if (col.scrollHeight > col.clientHeight + 1) return true;
+      }
+      return false;
+    };
+    // 先复位到最大字号，再往下找仍然放得下的最大档（0.95 → 0.55）
+    root.style.setProperty('--tv-scale', '1');
+    for (let i = 1; i <= 9; i++) {
+      const scale = (1 - i * 0.05).toFixed(2);
+      root.style.setProperty('--tv-scale', scale);
+      if (!overflows()) return;
+    }
+  }, []);
+
+  // 数据每次刷新（含 AI 分析结果到达）后重新自适应
+  useLayoutEffect(() => {
+    fitContent();
+  }, [data, fitContent]);
+
+  // 窗口尺寸变化（投分辨率调整）后重新自适应
+  useEffect(() => {
+    const onResize = () => fitContent();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [fitContent]);
+
   if (!data) {
     return (
       <div className="tv-root tv-center">
@@ -327,7 +362,7 @@ export default function TvPage() {
     : data.music.pick;
 
   return (
-    <div className="tv-root">
+    <div className="tv-root" ref={rootRef}>
       <header className="tv-head">
         <div>
           <p className="tv-greet">{data.greeting}</p>
