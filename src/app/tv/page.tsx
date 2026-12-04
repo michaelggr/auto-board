@@ -381,7 +381,7 @@ export default function TvPage() {
               {tasks.openCount} 项未完成 · 已完成 {tasks.doneToday}
             </span>
           </div>
-          {!tasks.ok && <p className="tv-empty bad">{tasks.error}</p>}
+          {tasks.error && <p className="tv-empty bad">{tasks.error}</p>}
           <TaskGroup title="已逾期" tone="danger" items={tasks.overdue} limit={3} />
           <TaskGroup title="今天" tone="today" items={tasks.today} limit={5} />
           <TaskGroup title="接下来" tone="muted" items={tasks.upcoming} limit={2} />

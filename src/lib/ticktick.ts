@@ -24,8 +24,8 @@ export interface TickResult {
   projects: TickProject[];
 }
 
-// 电视每 60s 刷新一次，滴答接口不能跟着被打；5 分钟缓存足够
-const CACHE_TTL = 5 * 60_000;
+// 看板每 60s 刷新一次，缓存与刷新周期对齐：改完任务最多 1 分钟就能看到
+const CACHE_TTL = 60_000;
 const g = globalThis as { __abTickCache?: { key: string; at: number; value: TickResult } };
 
 async function tickFetch<T>(path: string, token: string): Promise<T> {
@@ -41,10 +41,33 @@ async function tickFetch<T>(path: string, token: string): Promise<T> {
 /** 拉取全部清单任务：API 没有“所有任务”端点，只能逐清单取 data 再合并 */
 async function loadAll(token: string): Promise<TickResult> {
   const projects = await tickFetch<TickProject[]>('/project', token);
+  const failed: string[] = [];   // 单个清单失败时记录下来，避免悄悄少任务
   const datas = await Promise.all(
-    projects.map((p) => tickFetch<{ tasks?: TickTask[] }>(`/project/${p.id}/data`, token).catch(() => ({ tasks: [] }))),
+    projects.map(async (p) => {
+      try {
+        return await tickFetch<{ tasks?: TickTask[] }>(`/project/${p.id}/data`, token);
+      } catch {
+        failed.push(p.name);
+        return { tasks: [] };
+      }
+    }),
   );
-  return { ok: true, projects, tasks: datas.flatMap((d) => d.tasks ?? []) };
+  // 滴答「收集箱」在部分账号下不在 /project 列表里：单独补拉一次，接口不支持就忽略
+  let inboxTasks: TickTask[] = [];
+  if (!projects.some((p) => p.id === 'inbox')) {
+    try {
+      const inbox = await tickFetch<{ tasks?: TickTask[] }>('/project/inbox/data', token);
+      inboxTasks = inbox.tasks ?? [];
+    } catch { /* 该账号无收集箱或接口不支持 */ }
+  }
+  return {
+    ok: true,
+    error: failed.length
+      ? `部分清单拉取失败：${failed.slice(0, 3).join('、')}${failed.length > 3 ? ` 等 ${failed.length} 个` : ''}`
+      : undefined,
+    projects,
+    tasks: [...datas.flatMap((d) => d.tasks ?? []), ...inboxTasks],
+  };
 }
 
 /** 带缓存的取数入口；永不抛错，失败时返回 ok=false + error */
