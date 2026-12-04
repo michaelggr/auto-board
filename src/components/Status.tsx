@@ -107,7 +107,7 @@ export function Nav() {
   const pathname = usePathname();
   // 电视大屏全屏展示，不显示导航栏
   if (pathname?.startsWith('/tv')) return null;
-  const links = [['/', '总览'], ['/automations', '自动化'], ['/logs', '日志'], ['/stats', '统计'], ['/settings', '设置']] as const;
+  const links = [['/', '总览'], ['/automations', '自动化'], ['/logs', '日志'], ['/stats', '统计'], ['/tv', 'TV 看板'], ['/settings', '设置']] as const;
   return (
     <nav className="nav">
       <span className="brand"><i className="brand-dot" />auto-board</span>
