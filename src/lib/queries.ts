@@ -61,7 +61,10 @@ export function getOverview(db: DB, windowDays = 30, completeOnly = false): {
   `).all({ today, fromDate, prevFrom }) as SourceSummary[];
   for (const s of perSource) s.windowHours = windowHours;
   const inc = db.prepare(
-    `SELECT source, COUNT(*) AS c FROM agg_hourly WHERE incomplete=1 AND hour_bucket>=? GROUP BY source`
+    // 断档小时按“去重小时”统计：markGap 会给每条规则每小时都写一行，
+    // 直接 COUNT(*) 得到的是规则×小时，会把卡片数字放大几十倍
+    `SELECT source, COUNT(DISTINCT hour_bucket) AS c FROM agg_hourly
+     WHERE incomplete=1 AND hour_bucket>=? GROUP BY source`
   ).all(fromTs) as { source: string; c: number }[];
   for (const s of perSource) s.incompleteHours = inc.find((i) => i.source === s.source)?.c ?? 0;
 

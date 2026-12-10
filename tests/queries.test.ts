@@ -32,6 +32,23 @@ describe('getOverview', () => {
     expect(s.prevWindowCount).toBe(1);
   });
 
+  it('断档小时按去重小时统计，不按规则行数累加', () => {
+    const db = testDb();
+    db.prepare(`INSERT INTO automations (source, key, name, enabled, first_seen, last_seen) VALUES
+      ('ha', 'automation.a', 'A', 1, 0, 0), ('ha', 'automation.b', 'B', 1, 0, 0)`).run();
+    const now = Date.now();
+    markGap(db, 'ha', now - 3 * 3_600_000, now - 3_600_000);
+    const rows = (db.prepare(
+      `SELECT COUNT(*) AS c FROM agg_hourly WHERE source='ha' AND incomplete=1`
+    ).get() as { c: number }).c;
+    const hours = (db.prepare(
+      `SELECT COUNT(DISTINCT hour_bucket) AS c FROM agg_hourly WHERE source='ha' AND incomplete=1`
+    ).get() as { c: number }).c;
+    expect(rows).toBeGreaterThan(hours);          // 两条规则各写一份，行数必然大于小时数
+    const s = getOverview(db, 30).summaries.find((x) => x.source === 'ha')!;
+    expect(s.incompleteHours).toBe(hours);        // 卡片只显示真实断档小时
+  });
+
   it('markGap 后 complete_only 过滤掉有断档的规则', () => {
     const db = testDb();
     db.prepare(`INSERT INTO automations (source, key, name, enabled, first_seen, last_seen) VALUES

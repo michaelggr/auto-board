@@ -11,7 +11,9 @@ export async function GET() {
   // 最近 24h 断档桶数（黄条文案用）
   const since = Date.now() - 86_400_000;
   const gaps = db.prepare(
-    `SELECT source, COUNT(*) AS c FROM agg_hourly WHERE incomplete=1 AND hour_bucket>=? GROUP BY source`
+    // 同 queries.ts：按去重小时统计，避免把“规则×小时”当成小时数
+    `SELECT source, COUNT(DISTINCT hour_bucket) AS c FROM agg_hourly
+     WHERE incomplete=1 AND hour_bucket>=? GROUP BY source`
   ).all(since) as { source: string; c: number }[];
   return Response.json({
     ok: true,
