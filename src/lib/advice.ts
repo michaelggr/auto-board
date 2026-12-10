@@ -1,4 +1,5 @@
 import type { DeviceSnapshot } from '@/lib/devices';
+import type { EnergySnapshot } from '@/lib/energy';
 import type { TaskBuckets } from '@/lib/taskView';
 
 export interface Advice {
@@ -6,6 +7,8 @@ export interface Advice {
   title: string;
   detail?: string;
   source: 'task' | 'device' | 'system' | 'ai';
+  /** 建议固化成自动化的描述（电视页显示为“自动化：…”） */
+  auto?: string;
 }
 
 const RANK: Record<Advice['level'], number> = { high: 0, mid: 1, low: 2 };
@@ -25,11 +28,12 @@ function hasOpenDoorOrWindow(devices: DeviceSnapshot): boolean {
   return devices.security.some((s) => s.open && /门磁|窗磁/.test(s.kind));
 }
 
-/** 规则建议：任务 + 设备事实 → 可执行的早间建议（AI 未介入时的兜底） */
+/** 规则建议：任务 + 设备事实 + 用电 → 可执行的早间建议（AI 未介入时的兜底） */
 export function buildAdvice(
   tasks: TaskBuckets,
   devices: DeviceSnapshot,
   automation: { haConnected: boolean; geekStatus: string },
+  energy?: EnergySnapshot,
 ): Advice[] {
   const out: Advice[] = [];
 
@@ -51,9 +55,15 @@ export function buildAdvice(
     out.push({ level: 'mid', title: `今天任务较多（${tasks.today.length} 项）`, detail: '建议先挑 3 件最重要的完成', source: 'task' });
   }
 
-  // 设备侧异常：直接复用快照告警，只取最严重的 3 条避免刷屏
-  for (const a of devices.alerts.slice(0, 3)) {
-    out.push({ level: a.severity === 'high' ? 'high' : 'mid', title: a.title, detail: a.detail, source: 'device' });
+  // 设备侧 / 用电侧异常：复用快照告警，只取最严重的 3 条避免刷屏；带上修复与自动化建议
+  for (const a of [...(energy?.alerts ?? []), ...devices.alerts].slice(0, 3)) {
+    out.push({
+      level: a.severity === 'high' ? 'high' : 'mid',
+      title: a.title,
+      detail: a.detail ?? a.fix,
+      source: 'device',
+      auto: a.auto,
+    });
   }
 
   const temp = findEnv(devices, '温度');
@@ -68,7 +78,10 @@ export function buildAdvice(
     out.push({ level: 'mid', title: `室温仅 ${Math.round(temp)}°C`, detail: '注意保暖，可提前开暖气', source: 'device' });
   }
   if (pm25 !== null && pm25 > 75) {
-    out.push({ level: 'high', title: `PM2.5 已达 ${Math.round(pm25)}`, detail: '关窗并开启空气净化器', source: 'device' });
+    out.push({
+      level: 'high', title: `PM2.5 已达 ${Math.round(pm25)}`, detail: '关窗并开启空气净化器', source: 'device',
+      auto: 'PM2.5 超过 75 → 自动关闭窗户并开启空气净化器',
+    });
   }
   if (co2 !== null && co2 > 1200) {
     out.push({ level: 'mid', title: `CO₂ 偏高（${Math.round(co2)} ppm）`, detail: '开窗通风 10 分钟', source: 'device' });
@@ -79,10 +92,21 @@ export function buildAdvice(
     out.push({ level: 'mid', title: `湿度过高（${Math.round(humidity)}%）`, detail: '开启除湿或通风', source: 'device' });
   }
   if (acOn && hasOpenDoorOrWindow(devices)) {
-    out.push({ level: 'high', title: '门窗未关，空调仍在运行', detail: '关闭门窗可避免能耗浪费', source: 'device' });
+    out.push({
+      level: 'high', title: '门窗未关，空调仍在运行', detail: '关闭门窗可避免能耗浪费', source: 'device',
+      auto: '门窗打开且空调运行 5 分钟 → 自动关闭空调并推送提醒',
+    });
   }
+  // 离线设备给出具体名字，比“N 个不可用”更容易排查
   if (devices.unavailable > 0) {
-    out.push({ level: 'mid', title: `${devices.unavailable} 个设备处于不可用状态`, detail: '可在 Home Assistant 中检查离线原因', source: 'system' });
+    const names = devices.offline.slice(0, 3).map((d) => d.name).join('、');
+    out.push({
+      level: 'mid',
+      title: devices.unavailable === 1 ? `设备不可用：${names || '1 个设备'}` : `${devices.unavailable} 个设备不可用`,
+      detail: names ? `${names}${devices.unavailable > 3 ? ' 等' : ''}` : '可在 Home Assistant 中检查离线原因',
+      source: 'system',
+      auto: '设备离线超过 30 分钟 → 推送通知',
+    });
   }
   if (!automation.haConnected) {
     out.push({ level: 'mid', title: 'Home Assistant 未连接', detail: '设备数据可能不是最新', source: 'system' });

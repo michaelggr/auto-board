@@ -1,8 +1,10 @@
 import type { DB } from '@/lib/db';
 import type { Advice } from '@/lib/advice';
 import { buildAdvice } from '@/lib/advice';
-import type { DeviceSnapshot } from '@/lib/devices';
+import type { DeviceSnapshot, HaState } from '@/lib/devices';
 import { snapshotDevices } from '@/lib/devices';
+import { analyzeEnergy, extractEnergySensors, fetchEnergyStats } from '@/lib/energy';
+import type { EnergySnapshot } from '@/lib/energy';
 import { fetchHaStates } from '@/lib/haStates';
 import type { TaskBuckets } from '@/lib/taskView';
 import { bucketTasks } from '@/lib/taskView';
@@ -19,7 +21,7 @@ export interface AiAnalysis {
   headline: string;
   summary: string;
   focus: string[];
-  advice: { level: Advice['level']; title: string; detail?: string }[];
+  advice: { level: Advice['level']; title: string; detail?: string; auto?: string }[];
   deviceNotes?: string[];
   /** AI 可选覆盖规则推荐：给出今天更想推的那首歌 */
   music?: { artist: string; title: string; reason?: string };
@@ -33,6 +35,7 @@ export interface BoardData {
   greeting: string;
   tasks: TaskBuckets & { ok: boolean; error?: string };
   devices: DeviceSnapshot;
+  energy: EnergySnapshot;
   automation: {
     todayTotal: number;
     bySource: { source: string; count: number }[];
@@ -69,8 +72,9 @@ function composeAdvice(
   devices: DeviceSnapshot,
   automation: { haConnected: boolean; geekStatus: string },
   tick: { ok: boolean; error?: string },
+  energy?: EnergySnapshot,
 ): Advice[] {
-  const base = buildAdvice(tasks, devices, automation);
+  const base = buildAdvice(tasks, devices, automation, energy);
   if (tick.ok) return base;
   const rest = base.filter((a) => a.source !== 'task');
   return rest.length > 0
@@ -94,6 +98,7 @@ export function parseAiAnalysis(raw: unknown): AiAnalysis | null {
           level: (['high', 'mid', 'low'].includes(a.level) ? a.level : 'mid') as Advice['level'],
           title: String(a.title).slice(0, 60),
           detail: a.detail ? String(a.detail).slice(0, 160) : undefined,
+          auto: typeof a.auto === 'string' && a.auto.trim() ? String(a.auto).slice(0, 120) : undefined,
         }))
     : [];
   const music =
@@ -155,11 +160,32 @@ function automationSummary(db: DB, now: number): BoardData['automation'] {
   };
 }
 
+/** 超时兜底：慢查询不阻塞电视页，先给瞬时值，后台结果下次命中缓存 */
+function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    const done = (v: T) => { clearTimeout(timer); resolve(v); };
+    p.then(done, () => done(fallback));
+  });
+}
+
+/**
+ * 取用电快照：统计查询走 HA WebSocket，首次可能较慢，
+ * 最多等 3 秒；超时先返回瞬时功率，后台完成的结果会进缓存供下次使用。
+ */
+async function energySnapshotOf(states: HaState[], now: number): Promise<EnergySnapshot> {
+  const sensors = extractEnergySensors(states);
+  if (sensors.power.length === 0 && sensors.energy.length === 0) return analyzeEnergy(sensors, null, now);
+  const stats = await withTimeout(fetchEnergyStats(sensors, now), 3000, null);
+  return analyzeEnergy(sensors, stats, now);
+}
+
 /** 汇总一次电视看板所需的全部数据；单源失败不影响整块看板 */
 export async function getBoardData(db: DB, now = Date.now()): Promise<BoardData> {
   const [tick, ha, music] = await Promise.all([fetchTickTick(), fetchHaStates(), fetchDailyMusic(now)]);
   const tasks = bucketTasks(tick.tasks, tick.projects, now);
   const devices = snapshotDevices(ha.states, now);
+  const energy = await energySnapshotOf(ha.states, now);
   const automation = automationSummary(db, now);
   const cfg = getConfig();
 
@@ -169,11 +195,12 @@ export async function getBoardData(db: DB, now = Date.now()): Promise<BoardData>
     greeting: greetingOf(new Date(now).getHours()),
     tasks: { ...tasks, ok: tick.ok, error: tick.error },
     devices,
+    energy,
     automation,
     advice: composeAdvice(tasks, devices, {
       haConnected: automation.haConnected,
       geekStatus: automation.geekStatus,
-    }, tick),
+    }, tick, energy),
     ai: readAiAnalysis(db, localDateKey(now)),
     // 最近播放列表只给 skill 用，电视界面只需要最终推荐
     music: { ok: music.ok, error: music.error, pick: music.pick },
@@ -216,6 +243,8 @@ export interface TvContext {
     }[];
   };
   devices: DeviceSnapshot;
+  /** 用电快照：功率异常 / 能耗突增，供 AI 结合分析 */
+  energy: EnergySnapshot;
   automation: BoardData['automation'];
   draftAdvice: Advice[];
   /** 听歌历史 + 规则推荐，供 AI 参考或改写 */
@@ -242,6 +271,7 @@ export async function getTvContext(db: DB, now = Date.now()): Promise<TvContext>
       checklist: (t.items ?? []).map((i) => ({ title: i.title, done: i.status === 1 })),
     }));
   const devices = snapshotDevices(ha.states, now);
+  const energy = await energySnapshotOf(ha.states, now);
   const automation = automationSummary(db, now);
 
   return {
@@ -250,11 +280,12 @@ export async function getTvContext(db: DB, now = Date.now()): Promise<TvContext>
     time: new Date(now).toLocaleString('zh-CN', { hour12: false }),
     tasks: { ok: tick.ok, error: tick.error, openCount: items.length, items },
     devices,
+    energy,
     automation,
     draftAdvice: composeAdvice(bucketTasks(tick.tasks, tick.projects, now), devices, {
       haConnected: automation.haConnected,
       geekStatus: automation.geekStatus,
-    }, tick),
+    }, tick, energy),
     music,
     outputSchema: {
       date: 'YYYY-MM-DD，必须等于 context.date',

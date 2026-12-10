@@ -41,6 +41,7 @@ describe('snapshotDevices', () => {
     ]);
 
     expect(snap.unavailable).toBe(1);
+    expect(snap.offline[0]).toMatchObject({ name: '阳台传感器', domain: 'sensor' });
     expect(snap.alerts.some((a) => a.title.includes('电量 12%'))).toBe(true);
     expect(snap.alerts.some((a) => a.title.includes('未上锁'))).toBe(true);
   });

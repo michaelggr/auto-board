@@ -61,6 +61,41 @@ function EnvPanel({ data }: { data: BoardData }) {
   );
 }
 
+/** 用电：当前功率 + 今日用电（后者需要 HA 能源统计，暂无历史时只显示功率） */
+function EnergyPanel({ energy }: { energy: BoardData['energy'] }) {
+  if (energy.totalPowerW === null && energy.todayKwh === null) return null;
+  const hasAlert = energy.alerts.length > 0;
+  return (
+    <section className="tv-block">
+      <h2>用电</h2>
+      <div className="tv-env-grid">
+        {energy.totalPowerW !== null && (
+          <div className={`tv-env${hasAlert ? ' lvl-warn' : ''}`}>
+            <span>当前功率</span>
+            <b>
+              {energy.totalPowerW}
+              <i>W</i>
+            </b>
+            <small>{energy.totalPowerName}</small>
+          </div>
+        )}
+        {energy.todayKwh !== null && (
+          <div className={`tv-env${hasAlert ? ' lvl-warn' : ''}`}>
+            <span>今日用电</span>
+            <b>
+              {energy.todayKwh.toFixed(1)}
+              <i>kWh</i>
+            </b>
+            <small>
+              {energy.avg7dKwh !== null ? `近 7 日均 ${energy.avg7dKwh.toFixed(1)}` : energy.energyName}
+            </small>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function DevicePanel({ data }: { data: BoardData }) {
   return (
     <section className="tv-block">
@@ -79,22 +114,31 @@ function DevicePanel({ data }: { data: BoardData }) {
   );
 }
 
-/** 告警区：AI 设备备注优先，其次规则告警 */
+/** 告警区：用电异常 + AI 设备备注 + 规则告警 + 离线名单，每条附处理建议 */
 function AlertPanel({ data }: { data: BoardData }) {
   const aiNotes = data.ai?.deviceNotes ?? [];
+  const alerts = [...data.energy.alerts, ...data.devices.alerts].slice(0, 4);
+  const offline = data.devices.offline;
+  const empty = alerts.length === 0 && aiNotes.length === 0 && offline.length === 0;
   return (
     <section className="tv-block">
       <h2>需要注意</h2>
-      {data.devices.alerts.length === 0 && aiNotes.length === 0 && (
-        <p className="tv-empty ok">设备状态正常</p>
-      )}
+      {empty && <p className="tv-empty ok">设备状态正常</p>}
       <ul className="tv-alerts">
-        {data.devices.alerts.slice(0, 4).map((a, i) => (
+        {alerts.map((a, i) => (
           <li key={`${a.entityId ?? ''}-${i}`} className={`lvl-${a.severity}`}>
             <b>{a.title}</b>
             {a.detail && <span>{a.detail}</span>}
+            {a.fix && <em className="tv-fix">建议：{a.fix}</em>}
           </li>
         ))}
+        {offline.length > 0 && (
+          <li className="lvl-mid">
+            <b>{data.devices.unavailable} 个设备离线</b>
+            <span>{offline.slice(0, 3).map((d) => d.name).join('、')}</span>
+            <em className="tv-fix">建议：检查供电与网络，或重启设备</em>
+          </li>
+        )}
         {aiNotes.map((n) => (
           <li key={n} className="lvl-mid">
             <b>{n}</b>
@@ -410,6 +454,7 @@ export default function TvPage() {
                 <div>
                   <b>{a.title}</b>
                   {a.detail && <span>{a.detail}</span>}
+                  {a.auto && <em className="tv-auto">自动化：{a.auto}</em>}
                 </div>
               </li>
             ))}
@@ -419,6 +464,7 @@ export default function TvPage() {
 
         <section className="tv-col">
           <EnvPanel data={data} />
+          <EnergyPanel energy={data.energy} />
           <DevicePanel data={data} />
           <AlertPanel data={data} />
         </section>

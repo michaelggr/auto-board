@@ -6,7 +6,7 @@ import type { TaskBuckets, TaskItem } from '@/lib/taskView';
 const emptyTasks: TaskBuckets = { overdue: [], today: [], upcoming: [], openCount: 0, doneToday: 0 };
 
 function devices(over: Partial<DeviceSnapshot> = {}): DeviceSnapshot {
-  return { environment: [], appliances: [], security: [], alerts: [], unavailable: 0, total: 0, updatedAt: 0, ...over };
+  return { environment: [], appliances: [], security: [], alerts: [], offline: [], unavailable: 0, total: 0, updatedAt: 0, ...over };
 }
 function env(kind: string, value: string, level: EnvReading['level'] = 'ok'): EnvReading {
   return { entityId: `sensor.${kind}`, name: kind, kind, value, unit: '', level };
@@ -57,6 +57,39 @@ describe('buildAdvice', () => {
     const advice = buildAdvice(emptyTasks, devices({ unavailable: 2 }), { ...healthy, haConnected: false });
     expect(advice.some((a) => a.title.includes('不可用'))).toBe(true);
     expect(advice.some((a) => a.title.includes('Home Assistant'))).toBe(true);
+  });
+
+  it('离线设备给出具体名字与自动化建议', () => {
+    const advice = buildAdvice(emptyTasks, devices({
+      unavailable: 1,
+      offline: [{ entityId: 'sensor.off', name: '阳台温湿度计', domain: 'sensor' }],
+    }), healthy);
+    const hit = advice.find((a) => a.title.includes('不可用'));
+    expect(hit?.title).toContain('阳台温湿度计');
+    expect(hit?.auto).toContain('离线超过 30 分钟');
+  });
+
+  it('用电告警带修复建议，门窗开空调运行带自动化建议', () => {
+    const advice = buildAdvice(emptyTasks, devices({
+      appliances: [{ entityId: 'climate.a', name: '客厅空调', domain: 'climate', label: '制冷', on: true }],
+      security: [{ entityId: 'binary_sensor.d', name: '入户门', kind: '门磁', open: true, label: '门磁触发' }],
+    }), healthy, {
+      power: [], energy: [],
+      totalPowerW: 3200, totalPowerName: '客厅插座',
+      todayKwh: null, avg7dKwh: null, energyName: null,
+      alerts: [{
+        severity: 'high', title: '客厅插座 功率 3200 W',
+        fix: '检查大功率电器', auto: '单路功率超过阈值持续 10 分钟 → 自动断电并推送提醒',
+      }],
+      updatedAt: 0,
+    });
+
+    const power = advice.find((a) => a.title.includes('功率'));
+    expect(power?.detail).toBe('检查大功率电器');
+    expect(power?.auto).toContain('自动断电');
+
+    const ac = advice.find((a) => a.title.includes('门窗未关'));
+    expect(ac?.auto).toContain('自动关闭空调');
   });
 
   it('建议数量有上限，避免电视刷屏', () => {

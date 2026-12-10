@@ -34,12 +34,23 @@ export interface DeviceAlert {
   title: string;
   detail?: string;
   entityId?: string;
+  /** 立即处理建议（大屏上直接给用户看的一句话） */
+  fix?: string;
+  /** 建议固化成自动化的一句话描述 */
+  auto?: string;
+}
+export interface OfflineDevice {
+  entityId: string;
+  name: string;
+  domain: string;
 }
 export interface DeviceSnapshot {
   environment: EnvReading[];
   appliances: ApplianceState[];
   security: SecurityItem[];
   alerts: DeviceAlert[];
+  /** 离线（unavailable/unknown）设备名单，电视页展示具体名字而不只是数量 */
+  offline: OfflineDevice[];
   unavailable: number;
   total: number;
   updatedAt: number;
@@ -114,7 +125,13 @@ function securityOf(s: HaState): { item: SecurityItem; alert?: DeviceAlert } | n
     const unlocked = s.state === 'unlocked';
     return {
       item: { entityId: s.entity_id, name, kind: '门锁', open: unlocked, label: unlocked ? '未上锁' : '已上锁' },
-      alert: unlocked ? { severity: 'high', title: `${name} 未上锁`, entityId: s.entity_id } : undefined,
+      alert: unlocked
+        ? {
+            severity: 'high', title: `${name} 未上锁`, entityId: s.entity_id,
+            fix: '确认是否有人在家，无人时远程上锁',
+            auto: '离家模式下检测到门锁未上锁 → 自动上锁并推送提醒',
+          }
+        : undefined,
     };
   }
   if (domain !== 'binary_sensor') return null;
@@ -126,7 +143,18 @@ function securityOf(s: HaState): { item: SecurityItem; alert?: DeviceAlert } | n
   const needAlert = on && ['door', 'window', 'moisture', 'smoke', 'gas', 'co'].includes(dc);
   return {
     item: { entityId: s.entity_id, name, kind, open: on, label: on ? `${kind}触发` : '正常' },
-    alert: needAlert ? { severity: dc === 'door' || dc === 'window' ? 'mid' : 'high', title: `${name} ${kind}`, detail: '早上出门前请确认', entityId: s.entity_id } : undefined,
+    alert: needAlert
+      ? {
+          severity: dc === 'door' || dc === 'window' ? 'mid' : 'high',
+          title: `${name} ${kind}`,
+          detail: dc === 'door' || dc === 'window' ? '早上出门前请确认' : '请立即检查现场',
+          entityId: s.entity_id,
+          fix: dc === 'door' || dc === 'window' ? '确认并关闭门窗' : '立即排查，必要时远程断电',
+          auto: dc === 'door' || dc === 'window'
+            ? '门窗打开且空调运行 5 分钟 → 自动关闭空调并推送'
+            : '烟雾/燃气/漏水触发 → 自动断电并推送紧急通知',
+        }
+      : undefined,
   };
 }
 
@@ -136,6 +164,7 @@ export function snapshotDevices(states: HaState[], now = Date.now()): DeviceSnap
   const appliances: ApplianceState[] = [];
   const security: SecurityItem[] = [];
   const alerts: DeviceAlert[] = [];
+  const offline: OfflineDevice[] = [];
   let unavailable = 0;
 
   for (const s of states) {
@@ -143,6 +172,8 @@ export function snapshotDevices(states: HaState[], now = Date.now()): DeviceSnap
     if (['automation', 'scene', 'script', 'person', 'zone', 'sun', 'weather', 'update'].includes(domain)) continue;
     if (s.state === 'unavailable' || s.state === 'unknown') {
       unavailable++;
+      // 记录名字：电视上要能看出“哪台设备离线”，只给数量没法排查
+      offline.push({ entityId: s.entity_id, name: nameOf(s), domain });
       continue;
     }
     if (s.state === '') continue;
@@ -162,22 +193,38 @@ export function snapshotDevices(states: HaState[], now = Date.now()): DeviceSnap
     const dc = String(s.attributes?.device_class ?? '');
     const v = num(s);
     if (dc === 'battery' && v !== null && v <= 20) {
-      alerts.push({ severity: v <= 10 ? 'high' : 'mid', title: `${nameOf(s)} 电量 ${Math.round(v)}%`, detail: '尽快更换电池', entityId: s.entity_id });
+      alerts.push({
+        severity: v <= 10 ? 'high' : 'mid',
+        title: `${nameOf(s)} 电量 ${Math.round(v)}%`,
+        detail: '尽快更换电池',
+        entityId: s.entity_id,
+        fix: '更换电池，避免设备离线',
+        auto: '设备电量低于 20% → 推送更换提醒',
+      });
     }
     if (v !== null && CONSUMABLE_WORDS.test(nameOf(s)) && v <= 10) {
-      alerts.push({ severity: 'mid', title: `${nameOf(s)} 仅剩 ${Math.round(v)}%`, detail: '准备更换耗材', entityId: s.entity_id });
+      alerts.push({
+        severity: 'mid',
+        title: `${nameOf(s)} 仅剩 ${Math.round(v)}%`,
+        detail: '准备更换耗材',
+        entityId: s.entity_id,
+        fix: '采购并更换耗材',
+        auto: '耗材剩余低于 10% → 推送更换提醒',
+      });
     }
   }
 
   environment.sort((a, b) => levelRank(b.level) - levelRank(a.level));
   appliances.sort((a, b) => Number(b.on) - Number(a.on));
   alerts.sort((a, b) => levelRank(b.severity) - levelRank(a.severity));
+  offline.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
 
   return {
     environment: environment.slice(0, 8),
     appliances: appliances.slice(0, 8),
     security: security.slice(0, 8),
     alerts,
+    offline: offline.slice(0, 8),
     unavailable,
     total: states.length,
     updatedAt: now,
