@@ -5,6 +5,23 @@ import type { TaskItem } from '@/lib/taskView';
 import './tv.css';
 
 const TV_TOKEN_KEY = 'tv_token';
+const THEME_KEY = 'tv_theme';
+
+// 主题清单：id 对应 tv.css 里的 .tv-root[data-theme=...]，name 显示在切换按钮上
+const THEMES = [
+  { id: 'cyber', name: '赛博朋克' },
+  { id: 'space', name: '深空' },
+  { id: 'night', name: '暗夜' },
+  { id: 'sunset', name: '落日' },
+  { id: 'day', name: '日间' },
+] as const;
+type ThemeId = (typeof THEMES)[number]['id'];
+
+/** 读上次选择的主题；值非法或首次访问时回落到赛博朋克 */
+function readTheme(): ThemeId {
+  const saved = localStorage.getItem(THEME_KEY);
+  return THEMES.some((t) => t.id === saved) ? (saved as ThemeId) : 'cyber';
+}
 
 function readToken(): string | null {
   const fromUrl = new URLSearchParams(window.location.search).get('token');
@@ -279,11 +296,22 @@ export default function TvPage() {
   const [data, setData] = useState<BoardData | null>(null);
   const [error, setError] = useState('');
   const [clock, setClock] = useState('');
+  const [theme, setTheme] = useState<ThemeId>('cyber');
   const analyzeRequested = useRef(false);   // 防止同一次打开重复触发分析
 
   useEffect(() => {
     setToken(readToken());
+    setTheme(readTheme());
     setReady(true);
+  }, []);
+
+  // 主题按顺序循环切换，并记住选择，刷新后不丢
+  const cycleTheme = useCallback(() => {
+    setTheme((cur) => {
+      const next = THEMES[(THEMES.findIndex((t) => t.id === cur) + 1) % THEMES.length].id;
+      localStorage.setItem(THEME_KEY, next);
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -381,7 +409,7 @@ export default function TvPage() {
 
   if (!data) {
     return (
-      <div className="tv-root tv-center">
+      <div className="tv-root tv-center" data-theme={theme}>
         <p className="tv-loading">{error || '正在加载今日看板…'}</p>
       </div>
     );
@@ -406,7 +434,7 @@ export default function TvPage() {
     : data.music.pick;
 
   return (
-    <div className="tv-root" ref={rootRef}>
+    <div className="tv-root" ref={rootRef} data-theme={theme}>
       <header className="tv-head">
         <div>
           <p className="tv-greet">{data.greeting}</p>
@@ -472,6 +500,10 @@ export default function TvPage() {
 
       <Footer data={data} />
       {error && <div className="tv-error">{error}</div>}
+      <button className="tv-theme-btn" onClick={cycleTheme} title="切换主题">
+        <i />
+        {THEMES.find((t) => t.id === theme)?.name}
+      </button>
     </div>
   );
 }
