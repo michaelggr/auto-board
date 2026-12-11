@@ -7,13 +7,19 @@ import './tv.css';
 const TV_TOKEN_KEY = 'tv_token';
 const THEME_KEY = 'tv_theme';
 
-// 主题清单：id 对应 tv.css 里的 .tv-root[data-theme=...]，name 显示在切换按钮上
+// 主题清单：id 对应 tv.css 里的 .tv-root[data-theme=...]，name 显示在切换面板上
 const THEMES = [
   { id: 'cyber', name: '赛博朋克' },
   { id: 'space', name: '深空' },
   { id: 'night', name: '暗夜' },
   { id: 'sunset', name: '落日' },
   { id: 'day', name: '日间' },
+  { id: 'arcade', name: '街机' },
+  { id: 'terminal', name: '终端' },
+  { id: 'vapor', name: '蒸汽波' },
+  { id: 'paper', name: '纸感' },
+  { id: 'brass', name: '蒸汽朋克' },
+  { id: 'gold', name: '黑金' },
 ] as const;
 type ThemeId = (typeof THEMES)[number]['id'];
 
@@ -297,6 +303,7 @@ export default function TvPage() {
   const [error, setError] = useState('');
   const [clock, setClock] = useState('');
   const [theme, setTheme] = useState<ThemeId>('cyber');
+  const [themeOpen, setThemeOpen] = useState(false);
   const analyzeRequested = useRef(false);   // 防止同一次打开重复触发分析
 
   useEffect(() => {
@@ -305,13 +312,11 @@ export default function TvPage() {
     setReady(true);
   }, []);
 
-  // 主题按顺序循环切换，并记住选择，刷新后不丢
-  const cycleTheme = useCallback(() => {
-    setTheme((cur) => {
-      const next = THEMES[(THEMES.findIndex((t) => t.id === cur) + 1) % THEMES.length].id;
-      localStorage.setItem(THEME_KEY, next);
-      return next;
-    });
+  // 选中主题后立即生效并记住，刷新、重启投影都不丢
+  const pickTheme = useCallback((id: ThemeId) => {
+    setTheme(id);
+    localStorage.setItem(THEME_KEY, id);
+    setThemeOpen(false);
   }, []);
 
   useEffect(() => {
@@ -395,10 +400,10 @@ export default function TvPage() {
     }
   }, []);
 
-  // 数据每次刷新（含 AI 分析结果到达）后重新自适应
+  // 数据刷新（含 AI 结果到达）或切换主题（字体宽度变化）后重新自适应
   useLayoutEffect(() => {
     fitContent();
-  }, [data, fitContent]);
+  }, [data, theme, fitContent]);
 
   // 窗口尺寸变化（投分辨率调整）后重新自适应
   useEffect(() => {
@@ -500,10 +505,28 @@ export default function TvPage() {
 
       <Footer data={data} />
       {error && <div className="tv-error">{error}</div>}
-      <button className="tv-theme-btn" onClick={cycleTheme} title="切换主题">
-        <i />
-        {THEMES.find((t) => t.id === theme)?.name}
-      </button>
+      <div className={`tv-theme-wrap${themeOpen ? ' open' : ''}`}>
+        <button className="tv-theme-btn" onClick={() => setThemeOpen((v) => !v)} title="切换主题">
+          <i />
+          {THEMES.find((t) => t.id === theme)?.name}
+          <em>▾</em>
+        </button>
+        {themeOpen && (
+          <div className="tv-theme-panel">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                data-t={t.id}
+                className={`tv-theme-item${t.id === theme ? ' active' : ''}`}
+                onClick={() => pickTheme(t.id)}
+              >
+                <i />
+                {t.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

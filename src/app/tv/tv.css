@@ -326,6 +326,406 @@
   --radius: 12px;
 }
 
+/* ===== 主题 6：街机（8-bit 像素）===== */
+.tv-root[data-theme='arcade'] {
+  --bg: #140a24;
+  --glow-1: rgba(255, 46, 151, 0.20);
+  --glow-2: rgba(0, 255, 240, 0.16);
+  --glow-3: rgba(255, 224, 0, 0.10);
+  --grid: rgba(255, 46, 151, 0.07);
+  --scan: rgba(0, 0, 0, 0.22);          /* 街机 CRT 的黑描扫描线 */
+  --vignette: rgba(0, 0, 0, 0.6);
+
+  --panel: rgba(26, 11, 46, 0.92);
+  --panel-2: rgba(38, 16, 66, 0.88);
+  --card-tint: rgba(0, 255, 240, 0.08);
+  --card-top: rgba(255, 46, 151, 0.70);
+  --border: rgba(0, 255, 240, 0.55);
+  --border-soft: rgba(0, 255, 240, 0.22);
+  --inner-glow: rgba(0, 255, 240, 0.05);
+  --shadow: 6px 6px 0 rgba(0, 0, 0, 0.55);   /* 街机硬阴影 */
+
+  --text: #f2eaff;
+  --text-soft: #cbb8e8;
+  --muted: #9b86b5;
+  --title: #ff2e97;
+  --title-main: #ffffff;
+  --val: #e6fffd;
+  --val-glow: rgba(0, 255, 240, 0.7);
+
+  --c1: #00fff0;
+  --c2: #ff2e97;
+  --c3: #ffe000;
+  --ok: #6bff8f;
+  --warn: #ffe000;
+  --danger: #ff3b5c;
+  --danger-text: #ffc9d5;
+
+  --edge: rgba(0, 255, 240, 0.9);
+  --stripe-a: #ffe000;
+  --stripe-b: #2a0f3d;
+  --stripe-a-high: #ff3b5c;
+  --stripe-b-high: #2a0714;
+
+  --alert-bg: rgba(38, 16, 66, 0.9);
+  --alert-border: rgba(255, 224, 0, 0.25);
+  --alert-bg-high: rgba(58, 8, 26, 0.92);
+  --alert-border-high: rgba(255, 59, 92, 0.5);
+
+  --ai-tint: rgba(255, 46, 151, 0.22);
+  --ai-border: rgba(0, 255, 240, 0.5);
+  --music-tint: rgba(0, 255, 240, 0.16);
+  --music-border: rgba(0, 255, 240, 0.4);
+  --play-bg: rgba(255, 224, 0, 0.16);
+  --play-border: rgba(255, 224, 0, 0.6);
+  --play-text: #ffe98a;
+
+  --clock: #eafffe;
+  --clock-glow: rgba(0, 255, 240, 0.65);
+  --clock-glow-2: rgba(255, 255, 255, 0.9);
+  --chroma-l: rgba(255, 46, 151, 0.7);
+  --chroma-r: rgba(0, 255, 240, 0.7);
+
+  --clip-col: none;
+  --clip-sm: none;
+  --radius: 0px;
+  --font-body: 'Consolas', 'SF Mono', ui-monospace, monospace;
+  --font-num: 'Consolas', 'SF Mono', ui-monospace, monospace;
+}
+
+/* ===== 主题 7：终端（hacker）===== */
+.tv-root[data-theme='terminal'] {
+  --bg: #000000;
+  --glow-1: rgba(0, 255, 102, 0.10);
+  --glow-2: rgba(0, 255, 102, 0.06);
+  --glow-3: rgba(0, 0, 0, 0);
+  --grid: rgba(0, 255, 102, 0.05);
+  --scan: rgba(0, 255, 102, 0.03);
+  --vignette: rgba(0, 0, 0, 0.75);
+
+  --panel: rgba(0, 8, 2, 0.92);
+  --panel-2: rgba(0, 14, 4, 0.90);
+  --card-tint: rgba(0, 255, 102, 0.05);
+  --card-top: rgba(0, 255, 102, 0.7);
+  --border: rgba(0, 255, 102, 0.45);
+  --border-soft: rgba(0, 255, 102, 0.2);
+  --inner-glow: rgba(0, 255, 102, 0.04);
+  --shadow: 0 0 0 rgba(0, 0, 0, 0);
+
+  --text: #b8ffcf;
+  --text-soft: #86e6a2;
+  --muted: #4f9c66;
+  --title: #00ff66;
+  --title-main: #d4ffe0;
+  --val: #c8ffd8;
+  --val-glow: rgba(0, 255, 102, 0.7);
+
+  --c1: #00ff66;
+  --c2: #00d1ff;
+  --c3: #ffb000;
+  --ok: #00ff66;
+  --warn: #ffb000;
+  --danger: #ff3b3b;
+  --danger-text: #ffb3b3;
+
+  --edge: rgba(0, 255, 102, 0.8);
+  --stripe-a: #ffb000;
+  --stripe-b: #001a08;
+  --stripe-a-high: #ff3b3b;
+  --stripe-b-high: #1a0000;
+
+  --alert-bg: rgba(0, 14, 4, 0.9);
+  --alert-border: rgba(0, 255, 102, 0.2);
+  --alert-bg-high: rgba(26, 0, 0, 0.9);
+  --alert-border-high: rgba(255, 59, 59, 0.4);
+
+  --ai-tint: rgba(0, 255, 102, 0.08);
+  --ai-border: rgba(0, 255, 102, 0.3);
+  --music-tint: rgba(0, 209, 255, 0.08);
+  --music-border: rgba(0, 209, 255, 0.3);
+  --play-bg: rgba(0, 255, 102, 0.1);
+  --play-border: rgba(0, 255, 102, 0.45);
+  --play-text: #9dffbb;
+
+  --clock: #c8ffd8;
+  --clock-glow: rgba(0, 255, 102, 0.6);
+  --clock-glow-2: rgba(0, 255, 102, 0.9);
+  --chroma-l: transparent;
+  --chroma-r: transparent;
+
+  --clip-col: none;
+  --clip-sm: none;
+  --radius: 0px;
+  --font-body: 'Consolas', 'Courier New', monospace;
+  --font-num: 'Consolas', 'Courier New', monospace;
+}
+
+/* ===== 主题 8：蒸汽波（vaporwave）===== */
+.tv-root[data-theme='vapor'] {
+  --bg: #12061f;
+  --glow-1: rgba(255, 113, 206, 0.22);
+  --glow-2: rgba(1, 205, 254, 0.18);
+  --glow-3: rgba(185, 103, 255, 0.12);
+  --grid: rgba(255, 113, 206, 0.06);
+  --scan: rgba(255, 255, 255, 0);
+  --vignette: rgba(20, 0, 40, 0.35);
+
+  --panel: rgba(30, 10, 52, 0.82);
+  --panel-2: rgba(44, 16, 74, 0.78);
+  --card-tint: rgba(1, 205, 254, 0.10);
+  --card-top: rgba(255, 113, 206, 0.6);
+  --border: rgba(255, 113, 206, 0.45);
+  --border-soft: rgba(255, 113, 206, 0.18);
+  --inner-glow: rgba(1, 205, 254, 0.06);
+  --shadow: 0 12px 34px rgba(60, 0, 90, 0.45);
+
+  --text: #ffeeff;
+  --text-soft: #e0c4ff;
+  --muted: #a98cc9;
+  --title: #ff71ce;
+  --title-main: #ffffff;
+  --val: #e9ffff;
+  --val-glow: rgba(1, 205, 254, 0.6);
+
+  --c1: #01cdfe;
+  --c2: #ff71ce;
+  --c3: #fffb96;
+  --ok: #05ffa1;
+  --warn: #fffb96;
+  --danger: #ff4d8d;
+  --danger-text: #ffd0e4;
+
+  --edge: rgba(255, 113, 206, 0.85);
+  --stripe-a: #fffb96;
+  --stripe-b: #2b0a3d;
+  --stripe-a-high: #ff4d8d;
+  --stripe-b-high: #2a0416;
+
+  --alert-bg: rgba(44, 16, 74, 0.82);
+  --alert-border: rgba(255, 251, 150, 0.25);
+  --alert-bg-high: rgba(64, 10, 36, 0.85);
+  --alert-border-high: rgba(255, 77, 141, 0.45);
+
+  --ai-tint: rgba(1, 205, 254, 0.16);
+  --ai-border: rgba(255, 113, 206, 0.45);
+  --music-tint: rgba(5, 255, 161, 0.14);
+  --music-border: rgba(5, 255, 161, 0.35);
+  --play-bg: rgba(255, 113, 206, 0.16);
+  --play-border: rgba(255, 113, 206, 0.55);
+  --play-text: #ffd6f0;
+
+  --clock: #fff6ff;
+  --clock-glow: rgba(255, 113, 206, 0.6);
+  --clock-glow-2: rgba(1, 205, 254, 0.55);
+  --chroma-l: rgba(255, 113, 206, 0.6);
+  --chroma-r: rgba(1, 205, 254, 0.6);
+
+  --clip-col: none;
+  --clip-sm: none;
+  --radius: 26px;
+}
+
+/* ===== 主题 9：纸感（侘寂）===== */
+.tv-root[data-theme='paper'] {
+  --bg: #f2ede2;
+  --glow-1: rgba(255, 196, 120, 0.22);
+  --glow-2: rgba(200, 220, 210, 0.22);
+  --glow-3: rgba(255, 255, 255, 0.5);
+  --grid: rgba(90, 70, 50, 0.05);
+  --scan: rgba(0, 0, 0, 0);
+  --vignette: rgba(120, 100, 80, 0.12);
+
+  --panel: rgba(255, 252, 245, 0.90);
+  --panel-2: rgba(250, 245, 235, 0.92);
+  --card-tint: rgba(176, 58, 46, 0.04);
+  --card-top: rgba(90, 70, 50, 0.35);
+  --border: rgba(90, 70, 50, 0.22);
+  --border-soft: rgba(90, 70, 50, 0.12);
+  --inner-glow: rgba(0, 0, 0, 0);
+  --shadow: 0 3px 10px rgba(90, 70, 50, 0.10);
+
+  --text: #2b2620;
+  --text-soft: #4a4239;
+  --muted: #7a6f62;
+  --title: #b03a2e;
+  --title-main: #1f1b16;
+  --val: #1f1b16;
+  --val-glow: rgba(0, 0, 0, 0);
+
+  --c1: #3f6b63;
+  --c2: #b03a2e;
+  --c3: #b98b2e;
+  --ok: #3f6b4f;
+  --warn: #a8761c;
+  --danger: #a02c22;
+  --danger-text: #8a2018;
+
+  --edge: rgba(90, 70, 50, 0.35);
+  --stripe-a: #b98b2e;
+  --stripe-b: #f6f0e2;
+  --stripe-a-high: #a02c22;
+  --stripe-b-high: #f7e8e4;
+
+  --alert-bg: #fbf6ea;
+  --alert-border: rgba(160, 120, 60, 0.25);
+  --alert-bg-high: #f9ece8;
+  --alert-border-high: rgba(160, 44, 34, 0.3);
+
+  --ai-tint: rgba(63, 107, 99, 0.08);
+  --ai-border: rgba(63, 107, 99, 0.25);
+  --music-tint: rgba(176, 58, 46, 0.06);
+  --music-border: rgba(176, 58, 46, 0.2);
+  --play-bg: rgba(176, 58, 46, 0.08);
+  --play-border: rgba(176, 58, 46, 0.3);
+  --play-text: #8a2018;
+
+  --clock: #1f1b16;
+  --clock-glow: rgba(90, 70, 50, 0.12);
+  --clock-glow-2: rgba(90, 70, 50, 0.2);
+  --chroma-l: transparent;
+  --chroma-r: transparent;
+
+  --clip-col: none;
+  --clip-sm: none;
+  --radius: 4px;
+  --font-body: Georgia, 'Songti SC', 'Noto Serif SC', 'SimSun', serif;
+  --font-num: Georgia, 'Times New Roman', serif;
+}
+
+/* ===== 主题 10：蒸汽朋克（黄铜）===== */
+.tv-root[data-theme='brass'] {
+  --bg: #140f0a;
+  --glow-1: rgba(201, 162, 39, 0.18);
+  --glow-2: rgba(184, 115, 51, 0.14);
+  --glow-3: rgba(120, 80, 30, 0.10);
+  --grid: rgba(201, 162, 39, 0.06);
+  --scan: rgba(0, 0, 0, 0);
+  --vignette: rgba(0, 0, 0, 0.6);
+
+  --panel: rgba(30, 22, 12, 0.90);
+  --panel-2: rgba(44, 32, 18, 0.86);
+  --card-tint: rgba(201, 162, 39, 0.08);
+  --card-top: rgba(201, 162, 39, 0.6);
+  --border: rgba(201, 162, 39, 0.45);
+  --border-soft: rgba(201, 162, 39, 0.18);
+  --inner-glow: rgba(201, 162, 39, 0.05);
+  --shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+
+  --text: #f5e9cf;
+  --text-soft: #d9c9a6;
+  --muted: #a3916f;
+  --title: #c9a227;
+  --title-main: #fbf3dd;
+  --val: #f7ecc8;
+  --val-glow: rgba(201, 162, 39, 0.55);
+
+  --c1: #c9a227;
+  --c2: #b87333;
+  --c3: #e0c36b;
+  --ok: #8fbf6f;
+  --warn: #d9a02b;
+  --danger: #c0392b;
+  --danger-text: #f0b3a8;
+
+  --edge: rgba(201, 162, 39, 0.8);
+  --stripe-a: #c9a227;
+  --stripe-b: #2a1f0e;
+  --stripe-a-high: #c0392b;
+  --stripe-b-high: #2a0d09;
+
+  --alert-bg: rgba(44, 32, 18, 0.9);
+  --alert-border: rgba(201, 162, 39, 0.25);
+  --alert-bg-high: rgba(52, 16, 12, 0.9);
+  --alert-border-high: rgba(192, 57, 43, 0.4);
+
+  --ai-tint: rgba(184, 115, 51, 0.18);
+  --ai-border: rgba(201, 162, 39, 0.4);
+  --music-tint: rgba(201, 162, 39, 0.14);
+  --music-border: rgba(201, 162, 39, 0.35);
+  --play-bg: rgba(201, 162, 39, 0.14);
+  --play-border: rgba(201, 162, 39, 0.5);
+  --play-text: #ecd98c;
+
+  --clock: #fbf3dd;
+  --clock-glow: rgba(201, 162, 39, 0.5);
+  --clock-glow-2: rgba(251, 243, 221, 0.8);
+  --chroma-l: transparent;
+  --chroma-r: transparent;
+
+  --clip-col: none;
+  --clip-sm: none;
+  --radius: 3px;
+  --font-body: Georgia, 'Songti SC', 'Noto Serif SC', serif;
+  --font-num: Georgia, serif;
+}
+
+/* ===== 主题 11：黑金（极简）===== */
+.tv-root[data-theme='gold'] {
+  --bg: #08080a;
+  --glow-1: rgba(212, 175, 55, 0.10);
+  --glow-2: rgba(212, 175, 55, 0.06);
+  --glow-3: rgba(0, 0, 0, 0);
+  --grid: rgba(0, 0, 0, 0);             /* 不要网格，留白 */
+  --scan: rgba(0, 0, 0, 0);
+  --vignette: rgba(0, 0, 0, 0.7);
+
+  --panel: rgba(14, 14, 16, 0.92);
+  --panel-2: rgba(22, 22, 26, 0.90);
+  --card-tint: rgba(212, 175, 55, 0.04);
+  --card-top: rgba(212, 175, 55, 0.7);
+  --border: rgba(212, 175, 55, 0.28);
+  --border-soft: rgba(212, 175, 55, 0.14);
+  --inner-glow: rgba(0, 0, 0, 0);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+
+  --text: #ece6d8;
+  --text-soft: #c4bda9;
+  --muted: #8a8375;
+  --title: #d4af37;
+  --title-main: #f7f1e1;
+  --val: #f2e8c9;
+  --val-glow: rgba(212, 175, 55, 0.4);
+
+  --c1: #d4af37;
+  --c2: #d4af37;
+  --c3: #e8d48a;
+  --ok: #9fbf8a;
+  --warn: #d4af37;
+  --danger: #c96b5e;
+  --danger-text: #f0c3ba;
+
+  --edge: rgba(212, 175, 55, 0.6);
+  --stripe-a: #d4af37;
+  --stripe-b: #1a1608;
+  --stripe-a-high: #c96b5e;
+  --stripe-b-high: #1f0f0c;
+
+  --alert-bg: rgba(22, 22, 26, 0.9);
+  --alert-border: rgba(212, 175, 55, 0.2);
+  --alert-bg-high: rgba(34, 18, 16, 0.9);
+  --alert-border-high: rgba(201, 107, 94, 0.35);
+
+  --ai-tint: rgba(212, 175, 55, 0.07);
+  --ai-border: rgba(212, 175, 55, 0.25);
+  --music-tint: rgba(212, 175, 55, 0.06);
+  --music-border: rgba(212, 175, 55, 0.2);
+  --play-bg: rgba(0, 0, 0, 0);
+  --play-border: rgba(212, 175, 55, 0.4);
+  --play-text: #d4af37;
+
+  --clock: #f7f1e1;
+  --clock-glow: rgba(212, 175, 55, 0.35);
+  --clock-glow-2: rgba(247, 241, 225, 0.5);
+  --chroma-l: transparent;
+  --chroma-r: transparent;
+
+  --clip-col: none;
+  --clip-sm: none;
+  --radius: 0px;
+  --font-body: 'Segoe UI Light', 'Helvetica Neue', system-ui, sans-serif;
+  --font-num: 'Didot', 'Bodoni MT', Georgia, serif;
+}
+
 /* ===== 页面骨架 ===== */
 .tv-root {
   position: fixed; inset: 0; z-index: 100;
@@ -341,7 +741,7 @@
     var(--bg);
   color: var(--text);
 
-  font-family: 'Segoe UI', system-ui, -apple-system, 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font-body, 'Segoe UI', system-ui, -apple-system, 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif);
   font-size: calc(clamp(14px, 1.05vw, 21px) * var(--tv-scale, 1));
   overflow: hidden;
 }
@@ -400,11 +800,11 @@
 .tv-date {
   margin: 0.15em 0 0; color: var(--muted); font-size: 1.05em;
   letter-spacing: 0.22em; font-weight: 600;
-  font-family: 'Consolas', 'SF Mono', ui-monospace, monospace;
+  font-family: var(--font-num, 'Consolas', 'SF Mono', ui-monospace, monospace);
 }
 .tv-clock {
   font-size: 3.4em; font-weight: 700; line-height: 1;
-  font-family: 'Consolas', 'SF Mono', 'Roboto Mono', ui-monospace, monospace;
+  font-family: var(--font-num, 'Consolas', 'SF Mono', 'Roboto Mono', ui-monospace, monospace);
   font-variant-numeric: tabular-nums; letter-spacing: 0.05em;
   color: var(--clock);
   /* 主光 + 极轻微的左右色差，做出 CRT 观感（无感主题把色差设为透明） */
@@ -497,7 +897,7 @@
 }
 .tv-task-meta {
   margin: 0.12em 0 0; color: var(--muted); font-size: 0.82em; font-weight: 500;
-  font-family: 'Consolas', 'SF Mono', ui-monospace, monospace;
+  font-family: var(--font-num, 'Consolas', 'SF Mono', ui-monospace, monospace);
 }
 .tv-task.p5 .tv-task-dot {
   background: var(--danger);
@@ -562,7 +962,7 @@
 .tv-env span { color: var(--c1); font-size: 0.8em; font-weight: 700; letter-spacing: 0.14em; opacity: 0.9; }
 .tv-env b {
   font-size: 1.5em; font-weight: 800; line-height: 1.15; color: var(--val);
-  font-family: 'Consolas', 'SF Mono', 'Roboto Mono', ui-monospace, monospace;
+  font-family: var(--font-num, 'Consolas', 'SF Mono', 'Roboto Mono', ui-monospace, monospace);
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 12px var(--val-glow);
 }
@@ -583,7 +983,7 @@
 .tv-dev-list li span { flex: 1 1 auto; }
 .tv-dev-list li em {
   color: var(--muted); font-style: normal; font-size: 0.85em;
-  font-family: 'Consolas', 'SF Mono', ui-monospace, monospace;
+  font-family: var(--font-num, 'Consolas', 'SF Mono', ui-monospace, monospace);
 }
 
 .tv-alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4em; }
@@ -676,7 +1076,7 @@
   position: relative;
   flex: 0 0 auto; display: flex; gap: 1.8em; align-items: center; flex-wrap: wrap;
   color: var(--muted); font-size: 0.82em; letter-spacing: 0.1em; font-weight: 600;
-  font-family: 'Consolas', 'SF Mono', ui-monospace, monospace;
+  font-family: var(--font-num, 'Consolas', 'SF Mono', ui-monospace, monospace);
 }
 .tv-foot::before {
   content: '';
@@ -703,10 +1103,14 @@
   50% { opacity: 0.4; }
 }
 
-/* ===== 主题切换按钮 ===== */
-.tv-theme-btn {
+/* ===== 主题切换按钮与面板 ===== */
+.tv-theme-wrap {
   /* 顶部居中：落在问候语与时钟之间的空白，避让底部状态条 */
   position: absolute; top: 2.2vh; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 0.5em;
+  z-index: 5;
+}
+.tv-theme-btn {
   display: flex; align-items: center; gap: 0.45em;
   padding: 0.32em 0.75em;
   font-family: inherit; font-size: 0.74em; font-weight: 700; letter-spacing: 0.12em;
@@ -723,9 +1127,70 @@
   background: linear-gradient(135deg, var(--c1), var(--c2) 55%, var(--c3));
 }
 .tv-theme-btn:hover,
-.tv-theme-btn:focus-visible {
+.tv-theme-btn:focus-visible,
+.tv-theme-wrap.open .tv-theme-btn {
   opacity: 1; color: var(--text); border-color: var(--border); outline: none;
 }
+.tv-theme-btn em { font-style: normal; font-size: 0.85em; opacity: 0.7; }
+
+/* 展开的主题列表：点名字直接切换，不用逐个循环 */
+.tv-theme-panel {
+  display: grid; grid-template-columns: repeat(3, auto); gap: 0.35em;
+  padding: 0.55em;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.tv-theme-item {
+  display: flex; align-items: center; gap: 0.4em;
+  padding: 0.32em 0.6em;
+  font-family: inherit; font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.tv-theme-item i {
+  width: 0.55em; height: 0.55em; border-radius: 50%;
+  border: 1px solid var(--border-soft);
+}
+.tv-theme-item:hover,
+.tv-theme-item:focus-visible { color: var(--text); border-color: var(--border-soft); outline: none; }
+.tv-theme-item.active {
+  color: var(--title-main);
+  border-color: var(--border);
+  background: var(--card-tint);
+}
+/* 每个主题条目里的色点直接用该主题的代表色，一眼可辨 */
+.tv-theme-item[data-t='cyber'] i { background: linear-gradient(135deg, #00e5ff, #ff2e88 60%, #fcee0a); }
+.tv-theme-item[data-t='space'] i { background: linear-gradient(135deg, #22d3ee, #58a6ff); }
+.tv-theme-item[data-t='night'] i { background: linear-gradient(135deg, #9ecbff, #6fcf97); }
+.tv-theme-item[data-t='sunset'] i { background: linear-gradient(135deg, #ff8a3d, #ff2e88 60%, #ffd166); }
+.tv-theme-item[data-t='day'] i { background: linear-gradient(135deg, #ffffff, #0b63b8); }
+.tv-theme-item[data-t='arcade'] i { background: linear-gradient(135deg, #00fff0, #ff2e97 60%, #ffe000); }
+.tv-theme-item[data-t='terminal'] i { background: linear-gradient(135deg, #00ff66, #ffb000); }
+.tv-theme-item[data-t='vapor'] i { background: linear-gradient(135deg, #ff71ce, #01cdfe 60%, #fffb96); }
+.tv-theme-item[data-t='paper'] i { background: linear-gradient(135deg, #f2ede2, #b03a2e); }
+.tv-theme-item[data-t='brass'] i { background: linear-gradient(135deg, #c9a227, #b87333); }
+.tv-theme-item[data-t='gold'] i { background: linear-gradient(135deg, #0a0a0a, #d4af37); }
+
+/* 街机主题：状态灯改像素方块，去掉菱形旋转 */
+.tv-root[data-theme='arcade'] .tv-dev-list li > i,
+.tv-root[data-theme='arcade'] .tv-task-dot,
+.tv-root[data-theme='arcade'] .tv-greet::before { transform: none; border-radius: 0; }
+
+/* 终端主题：标题前缀改成 > 符号，去掉斜纹块 */
+.tv-root[data-theme='terminal'] .tv-col-head h2::before,
+.tv-root[data-theme='terminal'] .tv-col > h2::before,
+.tv-root[data-theme='terminal'] .tv-block h2::before {
+  width: auto; height: auto; background: none; box-shadow: none;
+  content: '>';
+  color: var(--c1);
+}
+/* 纸感主题：卡片线更细，去掉发光感 */
+.tv-root[data-theme='paper'] .tv-col { box-shadow: var(--shadow); }
 
 /* 非 16:9 窗口（调试用）：降级为可滚动两列 */
 @media (max-aspect-ratio: 4/3) {
